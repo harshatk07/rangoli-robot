@@ -1,5 +1,11 @@
 # RANGOLI — Autonomous Rangoli Drawing Robot (v2)
 
+**Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control**  
+Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering & Technology (Autonomous)  
+Department of CSE (IoT) · Team Number: 12
+
+Live website: [Rangoli Studio](https://harshatk07.github.io/rangoli-robot/)
+
 A final-year IoT project: a browser-based tool for designing, evaluating and eventually drawing rangoli with a differential-drive ESP32-S3 robot.
 
 **Development status:** simulation and diagnostic software prototype. Real robot motion is not enabled or validated.
@@ -13,7 +19,7 @@ From this repository, run:
 python -m http.server 8000 --directory docs
 ```
 
-Open http://localhost:8000 on the same computer. On a compatible browser, the Bluetooth chooser requires an HTTPS (or localhost) secure context and an explicit user click. Bluetooth availability varies by device/browser; the simulator works without Bluetooth. The site does not automatically connect to arbitrary nearby devices. For public HTTPS hosting, choose the `rangoli-v2` branch and `/docs` directory in GitHub Pages settings. Hosting must actually be enabled before a live URL exists.
+Open http://localhost:8000 on the same computer. On a compatible browser, the Bluetooth chooser requires an HTTPS (or localhost) secure context and an explicit user click. Bluetooth availability varies by device/browser; the simulator works without Bluetooth. The site does not automatically connect to arbitrary nearby devices. GitHub Pages is configured to deploy the `rangoli-v2` branch and `/docs` directory over HTTPS.
 
 ## What works in the prototype
 

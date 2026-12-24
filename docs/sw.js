@@ -1,4 +1,4 @@
-const CACHE='rangoli-studio-v2-2';
+const CACHE='rangoli-studio-v2-3';
 const ASSETS=['./','./index.html','./hardware.json','./manifest.webmanifest','./studio/studio.css','./studio/main.mjs','./studio/geometry.mjs','./studio/svg.mjs','./studio/raster.mjs','./studio/worker.mjs','./studio/ble.mjs','./studio/protocol.mjs','./studio/presets.mjs','./studio/preview.mjs','./samples/lotus.svg','./samples/lotus.png','./studio/icon-192.png','./studio/icon-512.png'];
 const urls=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));

@@ -25,7 +25,8 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 | --- | --- |
 | Node geometry and protocol unit suite | 25 tests passed locally (geometry, presets, downloadable PNG/SVG fixtures, offline asset inventory and BLE concurrency) |
 | Portable native C++ protocol and motion-model unit test | Passed (strict warnings) |
-| Browser UI, upload/Canvas, offline and BLE Web APIs | Not run end to end; local browser binary was unavailable |
+| Live browser UI, SVG and PNG download/upload, Canvas preview, playback and auto-resize | Passed on published desktop Chrome; sample SVG and PNG both traced 11 strokes with no spacing flags at 2 × 2 ft. Simplification and recommended resizing also passed. |
+| Offline and actual BLE Web APIs | Cache manifest tested; offline behavior and physical connection not yet validated. |
 | ESP32-S3 PlatformIO firmware compilation | Pending; cross-toolchain unavailable locally |
 | Actual BLE pairing and diagnostic payload on board | Pending physical hardware |
 | Autonomous drawing, measured accuracy, safety and calibration | Pending physical hardware and control integration |
@@ -34,7 +35,7 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 The original lotus PNG fixture initially produced 53 fragmented strokes and an excessively large size recommendation; junction cleanup reduced it to 11 strokes with estimated spacing passing at 2 × 2 ft. Both the actual PNG fixture and corresponding SVG path data are regression tested. The software test suite does not validate the physical robot. A review demonstration can use the simulator independently of the robot. The BLE connection can only be demonstrated against successfully built and validated diagnostic firmware on compatible hardware.
 
 ## Recommended completion order
-1. Publish static studio over HTTPS and verify browser workflows on intended phones and laptops, including offline cache.
+1. Static studio published over HTTPS, desktop browser workflows verified; verify on intended phones and laptops, including offline cache.
 2. Compile diagnostic firmware, review actual board identification and perform supervised connector/diagnostic tests.
 3. Record measured geometry and actuator/sensor calibration in hardware.json and validate a revised controller with outputs disabled first.
 4. Develop and independently review drive/servo safety, finite command execution, local stop and fail-safe state machine before authorizing powered movement.
