@@ -115,3 +115,7 @@ test('cache version matches the changed module and stylesheet URLs',()=>{
  for(const match of html.matchAll(/(?:href|src)="(\.\/studio\/[^"]+\?v=\d+)"/g))assert.ok(sw.includes(match[1]),match[1]);
  for(const match of main.matchAll(/from '(\.\/[^']+\?v=\d+)'/g))assert.ok(sw.includes('./studio/'+match[1].slice(2)),match[1]);
 });
+
+test('each built-in pattern has adequate estimated spacing at the default 2 ft area',()=>{
+ for(const key of ['flower','kolam','mandala'])assert.equal(feasibility(fit(getPreset(key).paths,MIN_SIDE,MIN_SIDE)).status,'pass',key);
+});

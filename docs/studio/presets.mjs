@@ -2,10 +2,14 @@ import {sampleFlower} from './geometry.mjs';
 const ring=(radius,points=72,offset=0)=>Array.from({length:points+1},(_,i)=>[radius*Math.cos(i*2*Math.PI/points+offset),radius*Math.sin(i*2*Math.PI/points+offset)]);
 const roundedLoop=(fn,points=96)=>Array.from({length:points+1},(_,i)=>fn(i*2*Math.PI/points));
 function kolam(){
- const paths=[ring(12,24),ring(90,4),ring(105,4,Math.PI/4)];
+ // Original symmetric diamond-and-dot kolam. Separate the loops from the
+ // center and frame so a dense ornamental sample does not force a huge area.
+ const paths=[ring(14,4),ring(118,4)];
  for(let i=0;i<4;i++){
   const a=i*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);
-  paths.push(roundedLoop(t=>{const x=31+21*Math.cos(t),y=15*Math.sin(2*t);return [x*ca-y*sa,x*sa+y*ca];},48));
+  paths.push(roundedLoop(t=>{const x=52+25*Math.cos(t),y=11*Math.sin(t)*(1-.22*Math.cos(t));return [x*ca-y*sa,x*sa+y*ca];},32));
+  const d=a+Math.PI/4,cx=29*Math.cos(d),cy=29*Math.sin(d);
+  paths.push(ring(4,20).map(([x,y])=>[x+cx,y+cy]));
  }
  return paths;
 }

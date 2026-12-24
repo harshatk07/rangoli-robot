@@ -1,7 +1,7 @@
 import {FT} from './geometry.mjs';
 import {readSVG} from './svg.mjs';
 import {RobotConnection,bluetoothSupport,connectionError} from './ble.mjs?v=6';
-import {getPreset} from './presets.mjs';
+import {getPreset} from './presets.mjs?v=7';
 import {Preview} from './preview.mjs?v=6';
 const $=id=>document.getElementById(id);
 const preview=new Preview($('canvas'));
