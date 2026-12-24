@@ -45,7 +45,7 @@ g++ -std=c++20 -Wall -Wextra -Werror -Ifirmware/v2/include tests/v2/firmware_tes
 /tmp/rangoli-v2-test
 ```
 
-For a diagnostic firmware **build only** after installing PlatformIO: `pio run -d firmware/v2`. See the validation checklist before interacting with physical hardware.
+For a diagnostic firmware **build only** after installing PlatformIO: `pio run -d firmware/v2`. The generic ESP32-S3 diagnostic target compiled successfully in [GitHub Actions](https://github.com/harshatk07/rangoli-robot/actions/runs/51544584590). Verify the exact N16R8 board configuration before uploading any code. See the validation checklist before interacting with physical hardware.
 
 ## Repository structure
 

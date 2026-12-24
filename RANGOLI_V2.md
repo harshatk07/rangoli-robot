@@ -25,9 +25,9 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 | --- | --- |
 | Node geometry and protocol unit suite | 31 tests passed locally (geometry, presets, downloadable PNG/SVG fixtures, offline asset inventory and BLE concurrency, discovery and browser support checks) |
 | Portable native C++ protocol and motion-model unit test | Passed (strict warnings) |
-| Live browser UI, SVG and PNG download/upload, Canvas preview, playback and auto-resize | Passed on the published sage-and-ivory dashboard in desktop Chrome; sample SVG and PNG both traced 11 strokes with no spacing flags at default 2 × 2 ft. Simplification and recommended resizing also passed; JSON export was downloaded and verified and an intentionally malformed SVG produced a readable error while retaining the previous pattern. |
+| Live browser UI, SVG/PNG/JPEG/WebP import, Canvas preview, playback and auto-resize | Passed on the published sage-and-ivory dashboard in desktop Chrome; sample SVG and PNG both traced 11 strokes with no spacing flags at default 2 × 2 ft. JPEG and WebP encodings of the same test pattern also traced 11 strokes; all three built-in patterns passed default spacing. Simplification and recommended resizing also passed; JSON export was downloaded and verified and an intentionally malformed SVG produced a readable error while retaining the previous pattern. |
 | Offline and actual BLE Web APIs | Cache manifest tested; offline behavior and physical connection not yet validated. The browser connection dialog exposes unsupported API and scan errors; successful GATT discovery and diagnostic lock are unit-tested with a mock device. |
-| ESP32-S3 PlatformIO firmware compilation | Pending; cross-toolchain unavailable locally |
+| ESP32-S3 PlatformIO firmware compilation | Passed in [GitHub Actions run 51544584590](https://github.com/harshatk07/rangoli-robot/actions/runs/51544584590), after correcting an SDK symbol collision. Compiled for the generic ESP32-S3-DevKitC-1-N8 diagnostic target (not the exact N16R8 configuration); no firmware uploaded. RAM usage 76,796 / 327,680 bytes, application flash 944,077 / 3,342,336 bytes. |
 | Actual BLE pairing and diagnostic payload on board | Pending physical hardware |
 | Autonomous drawing, measured accuracy, safety and calibration | Pending physical hardware and control integration |
 | Legacy Python/FastAPI pipeline tests | Not run; OpenCV unavailable |
@@ -35,8 +35,8 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 The original lotus PNG fixture initially produced 53 fragmented strokes and an excessively large size recommendation; junction cleanup reduced it to 11 strokes with estimated spacing passing at 2 × 2 ft. Both the actual PNG fixture and corresponding SVG path data are regression tested. The software test suite does not validate the physical robot. A review demonstration can use the simulator independently of the robot. The BLE connection can only be demonstrated against successfully built and validated diagnostic firmware on compatible hardware.
 
 ## Recommended completion order
-1. Static studio published over HTTPS, desktop browser workflows verified; verify on intended phones and laptops, including offline cache.
-2. Compile diagnostic firmware, review actual board identification and perform supervised connector/diagnostic tests.
+1. Static site published over HTTPS, desktop browser workflows verified; verify on intended phones and laptops, including offline cache.
+2. Diagnostic firmware compiles on the generic ESP32-S3 target. Review actual N16R8 board identification, correct flash/PSRAM configuration and perform supervised connector/diagnostic tests before uploading to the project board.
 3. Record measured geometry and actuator/sensor calibration in hardware.json and validate a revised controller with outputs disabled first.
 4. Develop and independently review drive/servo safety, finite command execution, local stop and fail-safe state machine before authorizing powered movement.
 5. Validate real drawing accuracy and powder preservation with supervised trials. Report measured results, not simulation estimates.
