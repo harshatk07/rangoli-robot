@@ -9,7 +9,7 @@
 <link rel="icon" href="./studio/icon-192.png">
 <link rel="apple-touch-icon" href="./studio/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./studio/studio.css?v=4">
+<link rel="stylesheet" href="./studio/studio.css?v=5">
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
@@ -22,8 +22,8 @@
       <a href="#feasibility" class="nav-item">Analysis</a>
     </nav>
     <div class="top-actions">
-      <span class="connectivity"><i></i><span id="onlineState">Local processing</span></span>
-      <button class="connect-btn" id="connect"><span aria-hidden="true">⌁</span> Connect robot</button>
+      <span class="connectivity"><i></i><span id="onlineState">Website online</span></span>
+      <button class="connect-btn" id="connect" type="button" aria-haspopup="dialog" aria-controls="connectionDialog">Connect robot</button>
     </div>
   </div>
 </header>
@@ -119,8 +119,22 @@
       </div>
     </aside>
   </div>
-  <footer><span>Rangoli Studio · Department of CSE (IoT) · Team 12</span><span>Local processing · No paid backend · Hardware validation pending</span></footer>
+  <footer><span>Rangoli Studio · Department of CSE (IoT) · Team 12</span></footer>
 </main>
-<script type="module" src="./studio/main.mjs"></script>
+<dialog id="connectionDialog" class="connection-dialog" aria-labelledby="connectionTitle">
+  <div class="dialog-head"><div><h2 id="connectionTitle">Connect your robot</h2><p>Bluetooth Low Energy · RANGOLI V2</p></div><button id="closeConnection" class="dialog-close" type="button" aria-label="Close connection dialog">×</button></div>
+  <div class="dialog-body">
+    <div class="connection-state" id="dialogState" data-state="idle">
+      <span class="state-indicator" aria-hidden="true"></span><div><strong id="dialogStateTitle">Ready to scan</strong><p id="dialogStatus" role="status" aria-live="polite">Checking Bluetooth support…</p></div>
+    </div>
+    <div class="connection-guide" id="connectionGuide">
+      <h3>Before connecting</h3>
+      <ol><li>Use a browser that supports Web Bluetooth on a device with Bluetooth enabled.</li><li>Make sure your ESP32-S3 is running the RANGOLI V2 diagnostic firmware and is nearby.</li><li>Choose <strong>RANGOLI_V2_DIAG</strong> in the Bluetooth device chooser.</li></ol>
+    </div>
+    <p class="dialog-note">Diagnostic mode only. Connecting does not start the motors or powder gate.</p>
+  </div>
+  <div class="dialog-actions"><button id="scanRobot" class="primary" type="button">Scan for robot</button><button id="disconnectRobot" class="secondary" type="button" hidden>Disconnect</button><button id="retrySupport" class="secondary" type="button" hidden>Check again</button><button id="doneConnection" class="secondary" type="button">Close</button></div>
+</dialog>
+<script type="module" src="./studio/main.mjs?v=5"></script>
 </body>
 </html>

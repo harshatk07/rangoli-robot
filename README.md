@@ -19,7 +19,7 @@ From this repository, run:
 python -m http.server 8000 --directory docs
 ```
 
-Open http://localhost:8000 on the same computer. On a compatible browser, the Bluetooth chooser requires an HTTPS (or localhost) secure context and an explicit user click. Bluetooth availability varies by device/browser; the simulator works without Bluetooth. The site does not automatically connect to arbitrary nearby devices. GitHub Pages is configured to deploy the `rangoli-v2` branch and `/docs` directory over HTTPS.
+Open http://localhost:8000 on the same computer. On a compatible browser, the Bluetooth chooser requires an HTTPS (or localhost) secure context and an explicit click on Scan for robot in the connection dialog. Bluetooth availability varies by device/browser; the simulator works without Bluetooth. The site does not automatically connect to arbitrary nearby devices. Its dialog checks browser support and displays discovery, permission, connection and firmware errors. Scanning is restricted to RANGOLI V2 devices and the expected GATT diagnostic service is verified before accepting a connection. GitHub Pages is configured to deploy the `rangoli-v2` branch and `/docs` directory over HTTPS.
 
 ## What works in the prototype
 

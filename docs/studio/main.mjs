@@ -1,6 +1,6 @@
 import {FT} from './geometry.mjs';
 import {readSVG} from './svg.mjs';
-import {RobotConnection} from './ble.mjs';
+import {RobotConnection,bluetoothSupport,connectionError} from './ble.mjs?v=5';
 import {getPreset} from './presets.mjs';
 import {Preview} from './preview.mjs';
 const $=id=>document.getElementById(id);
@@ -9,17 +9,49 @@ let input=getPreset('flower'),result=null,shown=null,shownConfig=null,gate=4,vie
 let playing=false,playToken=0,playTime=0,last=0,frameIndex=0,config=null,loadedRaster=null,busy=false,connecting=false,transferring=false,clearing=false;
 const defaults={width:2,height:2,speed:35,lineWidth:5,error:1.5,feature:8,track:212,forward:-48,left:8,tolerance:1,polarity:'auto',resolution:'640'};
 const controls=['analyze','applySimplify','sample','preset','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
+let support=bluetoothSupport(),supportCheck=0;
 function syncConnection(){
- const on=Boolean(connection.control);$('connect').disabled=connecting||clearing;
- $('connect').textContent=connecting?'Connecting…':on?'Disconnect':'Connect robot';
- $('deviceStatus').textContent=on?'Connected':'Disconnected';$('deviceStatus').classList.toggle('connected',on);
+ const on=Boolean(connection.control);
+ $('connect').textContent=on?'Robot connected':'Connect robot';$('connect').dataset.connected=String(on);
+ $('deviceStatus').textContent=on?'Connected':connecting?'Connecting…':'Disconnected';$('deviceStatus').classList.toggle('connected',on);
+ $('scanRobot').hidden=on||!support.ok;$('scanRobot').disabled=connecting||clearing;
+ $('scanRobot').textContent=connecting?'Connecting…':'Scan for robot';
+ $('disconnectRobot').hidden=!on;$('disconnectRobot').disabled=clearing;
+ $('retrySupport').hidden=on||support.ok;$('retrySupport').disabled=connecting;
  $('stopRobot').disabled=!on||clearing;$('transfer').disabled=!on||!result||transferring||clearing||busy;
 }
-const connection=new RobotConnection((s,on)=>{$('connectionStatus').textContent=s;syncConnection();});
-$('connect').onclick=async()=>{
- if(connection.device?.gatt?.connected){connection.disconnect();return;}
- if(connecting)return;connecting=true;syncConnection();$('connectionStatus').textContent='Choose your robot in the Bluetooth dialog.';
- try{await connection.connect();}catch(e){$('connectionStatus').textContent=e.name==='NotFoundError'?'No robot selected. You can keep using simulation.':e.message;}
+function dialogStatus(state,title,message){
+ $('dialogState').dataset.state=state;$('dialogStateTitle').textContent=title;$('dialogStatus').textContent=message;
+ $('connectionStatus').textContent=message;
+}
+const connection=new RobotConnection((s,on)=>{
+ dialogStatus(on?'connected':'idle',on?'Robot connected':'Disconnected',s);syncConnection();
+});
+async function checkSupport(){
+ const token=++supportCheck;support=bluetoothSupport();syncConnection();
+ if(connection.control||connecting)return;
+ dialogStatus(support.ok?'idle':'error',support.title,support.message);
+ if(!support.ok)return;
+ try{
+  const bluetooth=navigator.bluetooth;
+  if(typeof bluetooth.getAvailability==='function'&&!await bluetooth.getAvailability()&&token===supportCheck&&!connecting&&!connection.control){
+   dialogStatus('error','Bluetooth adapter not reported','The browser reports no available Bluetooth adapter. Enable Bluetooth and retry scanning, or use another supported device.');
+  }
+ }catch{ /* scanning still allowed when availability is unknown */ }
+}
+$('connect').onclick=()=>{
+ const dialog=$('connectionDialog');if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
+ if(!connection.control&&!connecting)checkSupport();else syncConnection();
+};
+function closeDialog(){const dialog=$('connectionDialog');if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}
+$('closeConnection').onclick=closeDialog;$('doneConnection').onclick=closeDialog;$('retrySupport').onclick=checkSupport;
+$('disconnectRobot').onclick=()=>connection.disconnect();
+$('scanRobot').onclick=async()=>{
+ if(connection.control||connecting||!support.ok)return;connecting=true;++supportCheck;syncConnection();
+ dialogStatus('scanning','Scanning for robot','Choose RANGOLI_V2_DIAG in the Bluetooth device chooser.');
+ try{
+  await connection.connect(message=>dialogStatus('scanning','Connecting to robot',message));
+ }catch(e){dialogStatus('error','Connection not completed',connectionError(e));}
  finally{connecting=false;syncConnection();}
 };
 $('stopRobot').onclick=async()=>{
@@ -162,7 +194,7 @@ $('export').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rangoli-simulation.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 if('ResizeObserver'in window)new ResizeObserver(render).observe($('canvas'));else window.addEventListener('resize',render);
-function network(){ $('onlineState').textContent=navigator.onLine?'Local processing':'Offline';}
+function network(){ $('onlineState').textContent=navigator.onLine?'Website online':'Offline';}
 window.addEventListener('online',network);window.addEventListener('offline',network);network();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 async function boot(){
@@ -170,4 +202,4 @@ async function boot(){
  try{const r=await fetch('./hardware.json',{signal:AbortSignal.timeout(4000)});if(r.ok){const h=await r.json(),g=h.geometry_mm;if(g){defaults.track=g.wheel_track??g.wheel_track_estimate??212;defaults.forward=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;defaults.left=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;}}}catch{}
  for(const k of ['track','forward','left'])$(k).value=defaults[k];setBusy(false);syncSizes();analyze();
 }
-boot();
+syncConnection();boot();

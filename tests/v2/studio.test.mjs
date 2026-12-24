@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {fit,feasibility,planBest,simplify,MIN_SIDE,validatePaths} from '../../docs/studio/geometry.mjs';
 import {getPreset} from '../../docs/studio/presets.mjs';
 import {viewTransform} from '../../docs/studio/preview.mjs';
-import {RobotConnection} from '../../docs/studio/ble.mjs';
+import {RobotConnection,bluetoothSupport,connectionError,DEVICE_NAME,SERVICE,STATUS,CONTROL} from '../../docs/studio/ble.mjs';
 import {parseD} from '../../docs/studio/svg.mjs';
 test('all three built-in designs produce finite plans',()=>{
  for(const key of ['flower','kolam','mandala']){
@@ -37,8 +37,8 @@ test('BLE clear waits for active chunk and cancels transfer',async()=>{
 test('studio HTML contains unique IDs, module entry and sample downloads',()=>{
  const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);
- for(const id of ['file','canvas','analyze','verdict','play','export','connect','stopRobot','preset','zoomIn','resetSettings'])assert.ok(ids.includes(id),id);
- assert.match(html,/samples\/lotus\.svg/);assert.match(html,/samples\/lotus\.png/);assert.match(html,/type="module" src="\.\/studio\/main\.mjs"/);
+ for(const id of ['file','canvas','analyze','verdict','play','export','connect','stopRobot','connectionDialog','scanRobot','dialogStatus','preset','zoomIn','resetSettings'])assert.ok(ids.includes(id),id);
+ assert.match(html,/samples\/lotus\.svg/);assert.match(html,/samples\/lotus\.png/);assert.match(html,/type="module" src="\.\/studio\/main\.mjs(?:\?v=\d+)?"/);
 });
 test('offline manifest includes each shipped module and download',()=>{
  const sw=fs.readFileSync(new URL('../../docs/sw.js',import.meta.url),'utf8');
@@ -66,4 +66,30 @@ test('downloadable black-white lotus PNG traces to eleven clean strokes',()=>{
 });
 test('isolated short raster stroke is not discarded as junction noise',()=>{
  assert.deepEqual(cleanJunctions([[10,11],[90,91,92,93]],100),{chains:[[10,11],[90,91,92,93]],removed:0});
+});
+
+test('Bluetooth support detection and actionable errors',()=>{
+ assert.equal(bluetoothSupport(false,{}).title,'Secure connection required');
+ assert.equal(bluetoothSupport(true,{}).title,'Bluetooth not supported here');
+ assert.equal(bluetoothSupport(true,{requestDevice(){}}).ok,true);
+ assert.match(connectionError({name:'NotFoundError'}),/No matching robot/);
+ assert.match(connectionError({name:'NetworkError'}),/disconnected/);
+});
+test('BLE discovery verifies service and diagnostic lock before accepting connection',async()=>{
+ const previousSecure=Object.getOwnPropertyDescriptor(globalThis,'isSecureContext'),previousNavigator=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ const messages=[],stages=[];let request,device,handler;
+ const status={readValue:async()=>new TextEncoder().encode('R2:LOCKED')},control={};
+ const gatt={connected:false,connect:async()=>{gatt.connected=true;return {getPrimaryService:async(uuid)=>{assert.equal(uuid,SERVICE);return {getCharacteristic:async(id)=>id===STATUS?status:id===CONTROL?control:null};}};},disconnect:()=>{gatt.connected=false;handler?.();}};
+ device={name:DEVICE_NAME,gatt,addEventListener:(name,callback)=>{assert.equal(name,'gattserverdisconnected');handler=callback;}};
+ try{
+  Object.defineProperty(globalThis,'isSecureContext',{configurable:true,value:true});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{bluetooth:{requestDevice:async(options)=>{request=options;return device;}}}});
+  const c=new RobotConnection((message,on)=>messages.push({message,on}));
+  await c.connect(message=>stages.push(message));assert.equal(c.control,control);assert.equal(messages.at(-1).on,true);
+  assert.deepEqual(request,{filters:[{services:[SERVICE]},{name:DEVICE_NAME}],optionalServices:[SERVICE]});assert.match(stages.at(-1),/Verifying/);
+  c.disconnect();assert.equal(c.control,null);assert.equal(messages.at(-1).on,false);
+ }finally{if(previousSecure)Object.defineProperty(globalThis,'isSecureContext',previousSecure);else delete globalThis.isSecureContext;if(previousNavigator)Object.defineProperty(globalThis,'navigator',previousNavigator);else delete globalThis.navigator;}
+});
+test('Bluetooth connection modal replaces hidden footer error',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');assert.ok(!html.includes('Local processing · No paid backend · Hardware validation pending'));assert.match(html,/<dialog id="connectionDialog"/);assert.match(html,/id="scanRobot"/);
 });

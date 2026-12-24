@@ -23,10 +23,10 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 
 | Check | Status |
 | --- | --- |
-| Node geometry and protocol unit suite | 25 tests passed locally (geometry, presets, downloadable PNG/SVG fixtures, offline asset inventory and BLE concurrency) |
+| Node geometry and protocol unit suite | 28 tests passed locally (geometry, presets, downloadable PNG/SVG fixtures, offline asset inventory and BLE concurrency, discovery and browser support checks) |
 | Portable native C++ protocol and motion-model unit test | Passed (strict warnings) |
 | Live browser UI, SVG and PNG download/upload, Canvas preview, playback and auto-resize | Passed on published desktop Chrome; sample SVG and PNG both traced 11 strokes with no spacing flags at 2 × 2 ft. Simplification and recommended resizing also passed; JSON export was downloaded and verified and an intentionally malformed SVG produced a readable error while retaining the previous pattern. |
-| Offline and actual BLE Web APIs | Cache manifest tested; offline behavior and physical connection not yet validated. |
+| Offline and actual BLE Web APIs | Cache manifest tested; offline behavior and physical connection not yet validated. The browser connection dialog exposes unsupported API and scan errors; successful GATT discovery and diagnostic lock are unit-tested with a mock device. |
 | ESP32-S3 PlatformIO firmware compilation | Pending; cross-toolchain unavailable locally |
 | Actual BLE pairing and diagnostic payload on board | Pending physical hardware |
 | Autonomous drawing, measured accuracy, safety and calibration | Pending physical hardware and control integration |

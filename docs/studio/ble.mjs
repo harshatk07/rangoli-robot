@@ -3,13 +3,27 @@ import {encodeSimulation,packets} from './protocol.mjs';
 export const SERVICE='67980000-184b-4f25-aa1a-35f9fbcc0010';
 export const STATUS='67980001-184b-4f25-aa1a-35f9fbcc0010';
 export const CONTROL='67980002-184b-4f25-aa1a-35f9fbcc0010';
+export const DEVICE_NAME='RANGOLI_V2_DIAG';
+// Check the API separately from the physical adapter; a browser may report an
+// unavailable adapter even when it has the API.
+export function bluetoothSupport(secure=globalThis.isSecureContext,bluetooth=globalThis.navigator?.bluetooth){
+ if(!secure)return {ok:false,title:'Secure connection required',message:'Open Rangoli Studio using HTTPS or localhost.'};
+ if(typeof bluetooth?.requestDevice!=='function')return {ok:false,title:'Bluetooth not supported here',message:'This browser does not expose Web Bluetooth. Try a compatible browser on a Bluetooth-enabled Windows or Android device, such as Chrome. Simulation still works.'};
+ return {ok:true,title:'Ready to scan',message:'Select Scan for robot to open the browser’s Bluetooth chooser.'};
+}
+export function connectionError(error){
+ const messages={NotFoundError:'No matching robot was selected. Check that RANGOLI_V2_DIAG is nearby and advertising, then scan again.',NotAllowedError:'Bluetooth permission was not granted. Allow access if you want to connect, then try again.',SecurityError:'The browser blocked Bluetooth access. Use the HTTPS website directly in a compatible browser.',NetworkError:'The robot could not be reached or disconnected during setup. Check its Bluetooth connection and try again.',NotSupportedError:'The required Bluetooth feature or RANGOLI V2 service is unavailable.'};
+ return messages[error?.name]||error?.message||'Could not connect to the robot. Try again.';
+}
 export class RobotConnection{
  constructor(notify){this.notify=notify;this.device=null;this.control=null;this.status=null;this.generation=0;this.pending=null;this.clearing=false;}
- async connect(){
-  if(!globalThis.isSecureContext||!navigator.bluetooth)throw Error('Web Bluetooth is unavailable. Try a compatible browser on HTTPS or localhost.');
-  const device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}]});this.device=device;
+ async connect(onStage=()=>{}){
+  const support=bluetoothSupport();if(!support.ok)throw Error(support.message);
+  // requestDevice must run in the direct user gesture; do not await availability first.
+  const device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]},{name:DEVICE_NAME}],optionalServices:[SERVICE]});this.device=device;onStage('Connecting to '+(device.name||'robot')+'…');
   device.addEventListener('gattserverdisconnected',()=>{if(this.device!==device)return;this.generation++;this.control=null;this.status=null;this.device=null;this.notify('Disconnected. No motion authorized.',false);},{once:true});
   try{const server=await device.gatt.connect(),service=await server.getPrimaryService(SERVICE),status=await service.getCharacteristic(STATUS),control=await service.getCharacteristic(CONTROL);
+   onStage('Verifying RANGOLI V2 diagnostic firmware…');
    const msg=new TextDecoder().decode(await status.readValue());
    if(msg!=='R2:LOCKED')throw Error('Unexpected firmware status. No commands sent.');
    if(this.device!==device||!device.gatt.connected)throw Error('Robot disconnected during setup.');
