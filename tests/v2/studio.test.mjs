@@ -119,3 +119,13 @@ test('cache version matches the changed module and stylesheet URLs',()=>{
 test('each built-in pattern has adequate estimated spacing at the default 2 ft area',()=>{
  for(const key of ['flower','kolam','mandala'])assert.equal(feasibility(fit(getPreset(key).paths,MIN_SIDE,MIN_SIDE)).status,'pass',key);
 });
+
+test('powder contact, timing and calibration controls are visible and invalidated',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../../docs/studio/main.mjs',import.meta.url),'utf8'),worker=fs.readFileSync(new URL('../../docs/studio/worker.mjs',import.meta.url),'utf8'),sw=fs.readFileSync(new URL('../../docs/sw.js',import.meta.url),'utf8');
+ for(const id of ['riskVerdict','riskArea','riskFraction','riskDuration','riskParts','riskPhases','riskImprovement','riskRoute','riskAdvice','powderEstimate','timingBreakdown','totalTravel','travelSpeed','turnRate','wheelRadius','casterRadius','casterForward','powderFlow']){assert.ok(html.includes('id="'+id+'"'),id);assert.ok(main.includes("'"+id+"'"),id);}
+ assert.match(main,/real_motion_enabled:false/);
+ assert.match(main,/no contact-free route found/);
+ assert.match(worker,/error:m.calibration.error/);
+ assert.match(worker,/travelSpeed:m.travelSpeed/);
+ assert.ok(sw.includes('./studio/worker.mjs?v=8')&&sw.includes('./studio/geometry.mjs?v=8'));
+});

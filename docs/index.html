@@ -9,7 +9,7 @@
 <link rel="icon" href="./studio/icon-192.png">
 <link rel="apple-touch-icon" href="./studio/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./studio/studio.css?v=6">
+<link rel="stylesheet" href="./studio/studio.css?v=8">
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
@@ -50,7 +50,7 @@
           <div id="canvasInfo" class="canvas-info">Preparing preview…</div>
           <div class="axis" aria-hidden="true"><span>Y</span><span>↳ X</span></div>
         </div>
-        <div class="legend"><span><i class="legend-draw"></i>Design path</span><span><i class="legend-executed"></i>Simulated trace</span><span><i class="legend-travel"></i>Dry travel</span><span><i class="legend-flag"></i>Spacing concern</span></div>
+        <div class="legend"><span><i class="legend-draw"></i>Design path</span><span><i class="legend-executed"></i>Simulated trace</span><span><i class="legend-travel"></i>Dry travel</span><span><i class="legend-flag"></i>Spacing concern</span><span><i class="legend-contact"></i>Modeled powder contact (Robot view)</span></div>
         <div class="playback">
           <div class="controls"><button id="play" class="primary" disabled>▶ Simulate</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Reset</button></div>
           <div class="play-rate"><label for="rate">Speed</label><select id="rate"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></div>
@@ -100,7 +100,7 @@
           <button data-gate="5" aria-pressed="false"><i style="--hole:16px"></i>5 mm</button>
         </div>
         <label class="speed-label">Drawing speed <span class="unit">mm/s</span><input id="speed" type="number" value="35" min="5" max="100" step="1"></label>
-        <small class="hint">Simulation settings only.</small></div>
+        <small class="hint">Simulation speed only; not a validated safe speed.</small></div>
         <details class="section calibration"><summary>Calibration &amp; import settings</summary>
           <label>Deposited line <span class="unit">mm</span><input id="lineWidth" type="number" value="5" min=".5" max="30" step=".1"></label>
           <label>Position error <span class="unit">mm</span><input id="error" type="number" value="1.5" min="0" max="30" step=".1"></label>
@@ -108,6 +108,12 @@
           <label>Wheel track <span class="unit">mm</span><input id="track" type="number" value="212" min="80" max="400"></label>
           <label>Nozzle forward offset <span class="unit">mm</span><input id="forward" type="number" value="-48" min="-150" max="150"></label>
           <label>Nozzle lateral offset <span class="unit">mm</span><input id="left" type="number" value="8" min="-100" max="100"></label>
+          <label>Dry travel speed <span class="unit">mm/s</span><input id="travelSpeed" type="number" value="80" min="5" max="200" step="1"></label>
+          <label>Turn rate <span class="unit">rad/s</span><input id="turnRate" type="number" value="1.4" min=".1" max="5" step=".1"></label>
+          <label>Wheel contact radius <span class="unit">mm</span><input id="wheelRadius" type="number" value="23" min="1" max="80" step=".1"></label>
+          <label>Caster contact radius <span class="unit">mm</span><input id="casterRadius" type="number" value="10" min="1" max="80" step=".1"></label>
+          <label>Caster forward offset <span class="unit">mm</span><input id="casterForward" type="number" value="84" min="-150" max="150" step="1"></label>
+          <label>Measured powder flow <span class="unit">g/s</span><input id="powderFlow" type="number" placeholder="Optional" min=".001" max="50" step=".001"></label>
           <label>Raster foreground<select id="polarity"><option value="auto">Auto (border)</option><option value="dark">Dark lines</option><option value="light">Light lines</option></select></label>
           <label>Raster resolution<select id="resolution"><option value="384">Lite · 384 px</option><option value="640" selected>Balanced · 640 px</option><option value="768">High · 768 px</option></select></label>
           <p class="hint">Values are editable simulation estimates until measured on the robot.</p>
@@ -120,7 +126,27 @@
         <article class="metric"><div class="metric-icon" aria-hidden="true">↗</div><span>Drawing length</span><strong id="mDraw">—</strong></article>
         <article class="metric"><div class="metric-icon" aria-hidden="true">⇄</div><span>Dry travel</span><strong id="mTravel">—</strong></article>
         <article class="metric"><div class="metric-icon" aria-hidden="true">◷</div><span>Simulated time</span><strong id="mTime">—</strong></article>
-        <article class="metric"><div class="metric-icon warn-icon" aria-hidden="true">!</div><span>Estimated contacts</span><strong id="mRisk">—</strong></article>
+        <article class="metric"><div class="metric-icon warn-icon" aria-hidden="true">!</div><span>Contact episodes</span><strong id="mRisk">—</strong></article>
+        </div>
+        <div class="panel-body timing">
+          <dl class="stats"><div><dt>Drawing / travel / turning</dt><dd id="timingBreakdown">—</dd></div><div><dt>Estimated powder use</dt><dd id="powderEstimate">—</dd></div><div><dt>Total axle travel</dt><dd id="totalTravel">—</dd></div></dl>
+          <p class="hint">Time excludes acceleration, gate delays and setup. Powder use requires a measured flow rate.</p>
+        </div>
+      </section>
+      <section class="panel protection" aria-labelledby="protectionHeading">
+        <div class="panel-head"><div><h2 id="protectionHeading">Powder protection</h2><p>Wheel and caster contact estimation</p></div></div>
+        <div class="panel-body">
+          <div id="riskVerdict" class="verdict pending" role="status">Waiting for analysis</div>
+          <dl class="stats">
+            <div><dt>Potentially contacted area</dt><dd id="riskArea">—</dd></div>
+            <div><dt>Modeled powder cells contacted</dt><dd id="riskFraction">—</dd></div>
+            <div><dt>Estimated contact duration</dt><dd id="riskDuration">—</dd></div>
+            <div><dt>Left / right / caster episodes</dt><dd id="riskParts">—</dd></div>
+            <div><dt>Draw / travel / turn episodes</dt><dd id="riskPhases">—</dd></div>
+            <div><dt>Reduction vs direct route</dt><dd id="riskImprovement">—</dd></div>
+            <div><dt>Routes evaluated / detours</dt><dd id="riskRoute">—</dd></div>
+          </dl>
+          <p id="riskAdvice" class="hint">Analyze to compare routes. Orange marks in Robot view show potential powder contact, not measured damage.</p>
         </div>
       </section>
     <section class="panel analysis" id="feasibility">
@@ -153,6 +179,6 @@
   </div>
   <div class="dialog-actions"><button id="scanRobot" class="primary" type="button">Scan for robot</button><button id="disconnectRobot" class="secondary" type="button" hidden>Disconnect</button><button id="retrySupport" class="secondary" type="button" hidden>Check again</button><button id="doneConnection" class="secondary" type="button">Close</button></div>
 </dialog>
-<script type="module" src="./studio/main.mjs?v=7"></script>
+<script type="module" src="./studio/main.mjs?v=8"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@ The calm sage-and-ivory two-column dashboard includes clickable pattern presets,
 - Estimate minimum recommended area from close-stroke spacing, line width, position error and small features; inspect flagged locations.
 - Simplify paths in physical millimetres and compare with the original. Review lost details before accepting.
 - Select a simulated 3, 4 or 5 mm gate and enter measured deposited stroke width separately.
-- Preview approximate robot movement, nozzle placement, dry travel, predicted contact with powder, operating area and elapsed time.
+- Preview approximate robot movement, nozzle placement, dry travel, operating area and elapsed time. The planner compares bounded stroke-order and dry-travel alternatives using a conservative 4 mm powder contact grid, including turns and both wheels and caster. It reports contact episodes, modeled contacted cells/area, and reduction versus a direct route. No route is certified safe; powder flow and motion settings are editable simulation estimates.
 - Export simulation JSON. It is not executable motor commands.
 - Connect to matching diagnostic firmware with BLE, transfer bounded geometry into memory, and clear it. No real movement or gate operation is authorized.
 

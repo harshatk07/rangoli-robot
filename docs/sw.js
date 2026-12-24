@@ -1,5 +1,5 @@
-const CACHE='rangoli-studio-v2-7';
-const ASSETS=['./','./index.html','./hardware.json','./manifest.webmanifest','./studio/studio.css?v=6','./studio/main.mjs?v=7','./studio/geometry.mjs','./studio/svg.mjs','./studio/raster.mjs','./studio/worker.mjs','./studio/ble.mjs?v=6','./studio/protocol.mjs','./studio/presets.mjs?v=7','./studio/preview.mjs?v=6','./samples/lotus.svg','./samples/lotus.png','./studio/icon-192.png','./studio/icon-512.png'];
+const CACHE='rangoli-studio-v2-8';
+const ASSETS=['./','./index.html','./hardware.json','./manifest.webmanifest','./studio/studio.css?v=8','./studio/main.mjs?v=8','./studio/geometry.mjs','./studio/geometry.mjs?v=8','./studio/svg.mjs','./studio/raster.mjs','./studio/worker.mjs?v=8','./studio/ble.mjs?v=6','./studio/protocol.mjs','./studio/presets.mjs?v=7','./studio/preview.mjs?v=8','./samples/lotus.svg','./samples/lotus.png','./studio/icon-192.png','./studio/icon-512.png'];
 const urls=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('rangoli-studio-v2-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

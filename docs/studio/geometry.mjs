@@ -84,28 +84,186 @@ export function orderPaths(paths,start=[0,0]){
 export function nozzleAt(pose,g){const {x,y,a}=pose;return [x+Math.cos(a)*g.forward+Math.sin(a)*g.left,y+Math.sin(a)*g.forward-Math.cos(a)*g.left];}
 export function axleAt(p,a,g){return {x:p[0]-Math.cos(a)*g.forward-Math.sin(a)*g.left,y:p[1]-Math.sin(a)*g.forward+Math.cos(a)*g.left,a};}
 export const angleDiff=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
-// Exact straight nozzle segments with gate-off turns and repositioning. Curves are
-// polylines; this deliberately conservative simulator does not assume smooth tracking.
-export function plan(paths,g,{lineWidth=5,step=5,speed=35,travelSpeed=80,turnRate=1.4,ordering="nearest"}={}){
- if(!paths.length)throw Error('No paths.');if(![g.forward,g.left,g.track,lineWidth,step,speed,travelSpeed,turnRate].every(Number.isFinite)||Math.min(g.track,lineWidth,step,speed,travelSpeed,turnRate)<=0)throw Error('Invalid geometry.');
- const ordered=ordering==="nearest"?orderPaths(paths):paths.slice().reverse(),frames=[],moves=[];const start=ordered[0][0];let pose={...axleAt(start,0,g)},elapsed=0,drawLength=0,travelLength=0,risky=0,crossings=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
- const grid=new Set(),cell=4;const mark=(p,r)=>{for(let x=Math.floor((p[0]-r)/cell);x<=Math.floor((p[0]+r)/cell);x++)for(let y=Math.floor((p[1]-r)/cell);y<=Math.floor((p[1]+r)/cell);y++)grid.add(x+','+y);};
- const touch=(p,r)=>{for(let x=Math.floor((p[0]-r)/cell);x<=Math.floor((p[0]+r)/cell);x++)for(let y=Math.floor((p[1]-r)/cell);y<=Math.floor((p[1]+r)/cell);y++)if(grid.has(x+','+y))return true;return false;};
- function sample(q,draw,dt){if(frames.length>=100000)throw Error('Plan is too complex for this preview. Simplify the design.');const n=nozzleAt(q,g),wheel=(s)=>[q.x-Math.sin(q.a)*g.track*s/2,q.y+Math.cos(q.a)*g.track*s/2],caster=[q.x+Math.cos(q.a)*84,q.y+Math.sin(q.a)*84];
-  const hit=touch(wheel(-1),23)||touch(wheel(1),23)||touch(caster,10);if(hit){risky++;if(!frames.at(-1)?.risk)crossings++;}
-  if(draw)mark(n,lineWidth/2);elapsed+=dt;
-  // Conservative bounding circle of chassis, wheels and offset, not exact footprint.
-  const radius=Math.max(150,g.track/2+25);minX=Math.min(minX,q.x-radius);minY=Math.min(minY,q.y-radius);maxX=Math.max(maxX,q.x+radius);maxY=Math.max(maxY,q.y+radius);
-  frames.push({...q,nozzle:n,draw,risk:hit,t:elapsed});
+// Risk-aware simulator. Powder is accumulated in a conservative grid. Both
+// wheel footprints and the caster are tested throughout translation and turns.
+const CELL=4, KEY_STRIDE=67108864;
+const cellKey=(x,y)=>x*KEY_STRIDE+y;
+const keyPoint=k=>{const x=Math.round(k/KEY_STRIDE),y=k-x*KEY_STRIDE;return [(x+.5)*CELL,(y+.5)*CELL];};
+const CONTACT_NAMES=['left','right','caster'];
+function strokeOrder(paths,mode){
+ if(mode==='nearest')return orderPaths(paths);
+ if(mode==='reverse')return paths.slice().reverse().map(p=>p.map(v=>[...v]));
+ const b=bounds(paths),cx=(b.l+b.r)/2,cy=(b.t+b.b)/2;
+ const info=paths.map((p,i)=>{const q=bounds([p]);return {p,i,x:(q.l+q.r)/2,y:(q.t+q.b)/2,r:Math.hypot((q.l+q.r)/2-cx,(q.t+q.b)/2-cy),size:Math.max(q.w,q.h)};});
+ const compare=mode==='inside-out'||mode==='inside-reverse'?(a,b)=>a.size-b.size||a.r-b.r||a.i-b.i:
+   mode==='outside-in'?(a,b)=>b.size-a.size||b.r-a.r||a.i-b.i:
+   mode==='bottom-up'?(a,b)=>b.y-a.y||a.x-b.x||a.i-b.i:(a,b)=>a.y-b.y||a.x-b.x||a.i-b.i;
+ info.sort(compare);let at=[0,0];const out=[];
+ for(const {p} of info){
+  let q=p.map(v=>[...v]);const closed=distance(q[0],q.at(-1))<1e-7;
+  if(closed&&q.length>3){const body=q.slice(0,-1);let closest=0;for(let i=1;i<body.length;i++)if(distance(at,body[i])<distance(at,body[closest]))closest=i;
+   const rotated=[...body.slice(closest),...body.slice(0,closest)];q=[...rotated,[...rotated[0]]];if(mode==='inside-reverse')q.reverse();
+  }else if((distance(at,q.at(-1))<distance(at,q[0]))!==(mode==='inside-reverse'))q.reverse();
+  out.push(q);at=q.at(-1);
  }
- function turn(a){const d=angleDiff(a,pose.a);if(Math.abs(d)<1e-7)return;const n=Math.max(1,Math.ceil(Math.abs(d)*Math.max(g.track/2,Math.hypot(g.forward,g.left),84)/step)),dt=Math.abs(d)/turnRate/n,from={...pose};for(let i=1;i<=n;i++)sample({...from,a:from.a+d*i/n},false,dt);pose.a=a;moves.push({type:'turn',radians:d});}
- function straight(target,draw){const d=Math.hypot(target.x-pose.x,target.y-pose.y);if(d<1e-7)return;const n=Math.ceil(d/step),from={...pose},dt=d/(draw?speed:travelSpeed)/n;if(draw){drawLength+=d;mark(nozzleAt(from,g),lineWidth/2);}else travelLength+=d;
-  for(let i=1;i<=n;i++)sample({x:from.x+(target.x-from.x)*i/n,y:from.y+(target.y-from.y)*i/n,a:pose.a},draw,dt);pose={...target,a:pose.a};moves.push({type:draw?'draw':'travel',mm:d});}
- function reposition(target){const d=Math.hypot(target.x-pose.x,target.y-pose.y);if(d>1e-7){const f=Math.atan2(target.y-pose.y,target.x-pose.x),r=f+Math.PI;const cost=a=>Math.abs(angleDiff(a,pose.a))+Math.abs(angleDiff(target.a,a));turn(cost(r)<cost(f)?r:f);straight(target,false);}turn(target.a);}
- sample(pose,false,0);
- for(const p of ordered)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(distance(a,b)<1e-7)continue;const h=Math.atan2(b[1]-a[1],b[0]-a[0]);reposition(axleAt(a,h,g));straight(axleAt(b,h,g),true);}
- return {frames,moves,drawLength,travelLength,elapsed,risky,crossings,ordering,operatingBounds:{minX,minY,maxX,maxY},start:frames[0]};
+ return out;
 }
-export function planBest(paths,g,options={}){const first=plan(paths,g,options);try{const alt=plan(paths,g,{...options,ordering:'reverse'});return alt.risky<first.risky||alt.risky===first.risky&&alt.travelLength<first.travelLength?alt:first;}catch{return first;}}
+// AABB broad-phase and conservative circle/cell intersection. A cell counts as
+// potentially contacted only if it has already been marked with modeled powder.
+class PowderGrid{
+ constructor(){this.cells=new Set();this.affected=new Set();this.minX=Infinity;this.minY=Infinity;this.maxX=-Infinity;this.maxY=-Infinity;}
+ visit(p,r,mode){
+  let x0=Math.floor((p[0]-r)/CELL),x1=Math.floor((p[0]+r)/CELL),y0=Math.floor((p[1]-r)/CELL),y1=Math.floor((p[1]+r)/CELL);
+  if(mode!=='mark'){
+   x0=Math.max(x0,this.minX);x1=Math.min(x1,this.maxX);y0=Math.max(y0,this.minY);y1=Math.min(y1,this.maxY);
+   if(x0>x1||y0>y1)return false;
+  }
+  let hit=false;
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const key=cellKey(x,y);if(mode!=='mark'&&!this.cells.has(key))continue;
+   const dx=Math.max(x*CELL-p[0],0,p[0]-(x+1)*CELL),dy=Math.max(y*CELL-p[1],0,p[1]-(y+1)*CELL);
+   if(dx*dx+dy*dy>r*r)continue;
+   if(mode==='mark'){
+    this.cells.add(key);this.minX=Math.min(this.minX,x);this.maxX=Math.max(this.maxX,x);this.minY=Math.min(this.minY,y);this.maxY=Math.max(this.maxY,y);
+   }else{hit=true;if(mode==='probe')return true;this.affected.add(key);}
+  }
+  return hit;
+ }
+}
+function tupleLess(a,b){for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-9)return true;if(a[i]>b[i]+1e-9)return false;}return false;}
+// The default plan is a direct-travel baseline; planBest compares bounded
+// powder-aware alternatives. No movement commands are sent to hardware.
+export function plan(paths,g,{lineWidth=5,error=1.5,step=5,speed=35,travelSpeed=80,turnRate=1.4,ordering='nearest',avoidPowder=false,maxProbes=55000}={}){
+ validatePaths(paths);
+ const wheelRadius=g.wheelRadius??23,casterRadius=g.casterRadius??10,casterForward=g.casterForward??84;
+ if(![g.forward,g.left,g.track,wheelRadius,casterRadius,casterForward,lineWidth,error,step,speed,travelSpeed,turnRate,maxProbes].every(Number.isFinite)||
+    Math.min(g.track,wheelRadius,casterRadius,lineWidth,step,speed,travelSpeed,turnRate)<=0||error<0||maxProbes<0)
+  throw Error('Invalid geometry or speed.');
+ // Inputs are physical millimetres and bounded to keep allocations and grid keys safe.
+ if(Math.max(wheelRadius,casterRadius,Math.abs(casterForward),g.track,Math.abs(g.forward),Math.abs(g.left),lineWidth,error)>1000||step>50)
+  throw Error('Geometry exceeds the simulator limits.');
+ const ordered=strokeOrder(paths,ordering),frames=[],moves=[],start=ordered[0][0];
+ let pose={...axleAt(start,0,g)},elapsed=0,drawLength=0,travelLength=0,risky=0,crossings=0,contactTime=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ let probes=0,searchLimited=false,detours=0;
+ const powder=new PowderGrid(),partEvents={left:0,right:0,caster:0},phaseEvents={draw:0,travel:0,turn:0},phaseTime={draw:0,travel:0,turn:0},phaseRiskTime={draw:0,travel:0,turn:0};
+ // Half the sampling interval plus position uncertainty covers the swept gap.
+ const margin=error+step/2,wr=wheelRadius+margin,cr=casterRadius+margin,powderRadius=lineWidth/2+step/2;
+ const envelope=Math.max(150,g.track/2+wr,Math.abs(casterForward)+cr,Math.hypot(g.forward,g.left)+powderRadius);
+ const reach=Math.max(g.track/2,Math.hypot(g.forward,g.left),Math.abs(casterForward),1);
+ function contacts(q,mode){
+  const c=Math.cos(q.a),s=Math.sin(q.a),half=g.track/2;
+  const positions=[[q.x+s*half,q.y-c*half],[q.x-s*half,q.y+c*half],[q.x+c*casterForward,q.y+s*casterForward]];
+  let bits=0;for(let i=0;i<3;i++)if(powder.visit(positions[i],i===2?cr:wr,mode)){bits|=1<<i;if(mode==='probe')return bits;}
+  return bits;
+ }
+ function sample(q,phase,dt){
+  if(frames.length>=100000)throw Error('Plan is too complex for this preview. Simplify the design.');
+  const n=nozzleAt(q,g),draw=phase==='draw';
+  if(draw)powder.visit(n,powderRadius,'mark');
+  const mask=contacts(q,'record'),hit=mask!==0,previous=frames.at(-1);
+  if(hit){risky++;contactTime+=dt;phaseRiskTime[phase]+=dt;
+   if(!previous?.risk)crossings++;
+   if(!previous?.risk||previous.phase!==phase)phaseEvents[phase]++;
+   for(let i=0;i<3;i++)if(mask&(1<<i)&&!(previous?.contactMask&(1<<i)))partEvents[CONTACT_NAMES[i]]++;
+  }
+  elapsed+=dt;phaseTime[phase]+=dt;
+  minX=Math.min(minX,q.x-envelope);minY=Math.min(minY,q.y-envelope);maxX=Math.max(maxX,q.x+envelope);maxY=Math.max(maxY,q.y+envelope);
+  frames.push({...q,nozzle:n,draw,risk:hit,contactMask:mask,phase,t:elapsed});
+ }
+ function samples(from,to,kind,fn){
+  const d=kind==='turn'?angleDiff(to.a,from.a):Math.hypot(to.x-from.x,to.y-from.y);
+  if(Math.abs(d)<1e-7)return true;
+  const count=Math.max(1,Math.ceil((kind==='turn'?Math.abs(d)*reach:d)/step));
+  const dt=kind==='turn'?Math.abs(d)/turnRate/count:d/(kind==='draw'?speed:travelSpeed)/count;
+  for(let i=1;i<=count;i++){
+   const q=kind==='turn'?{x:from.x,y:from.y,a:from.a+d*i/count}:{x:from.x+(to.x-from.x)*i/count,y:from.y+(to.y-from.y)*i/count,a:from.a};
+   if(fn(q,kind,dt)===false)return false;
+  }
+  return true;
+ }
+ function execute(to,kind){
+  const d=kind==='turn'?angleDiff(to.a,pose.a):Math.hypot(to.x-pose.x,to.y-pose.y);
+  if(Math.abs(d)<1e-7)return;
+  if(kind==='draw'){drawLength+=d;powder.visit(nozzleAt(pose,g),powderRadius,'mark');}
+  else if(kind==='travel')travelLength+=d;
+  samples(pose,to,kind,(q,phase,dt)=>sample(q,phase,dt));
+  pose={...to};moves.push(kind==='turn'?{type:'turn',radians:d}:{type:kind,mm:d});
+ }
+ function makeRoute(target,waypoints=[],firstDirection=null){
+  const route=[];let q={...pose};
+  const points=[...waypoints,[target.x,target.y]];
+  function turnTo(a){if(Math.abs(angleDiff(a,q.a))>1e-7){const to={...q,a};route.push({to,kind:'turn'});q=to;}}
+  for(let i=0;i<points.length;i++){
+   const [x,y]=points[i];if(Math.hypot(x-q.x,y-q.y)<1e-7)continue;
+   const f=Math.atan2(y-q.y,x-q.x),r=f+Math.PI;
+   const next=points[i+1],heading=next?Math.atan2(next[1]-y,next[0]-x):target.a;
+   const cost=a=>Math.abs(angleDiff(a,q.a))+Math.abs(angleDiff(heading,a));
+   const a=i===0&&firstDirection!==null?(firstDirection?r:f):cost(r)<cost(f)?r:f;
+   turnTo(a);const to={x,y,a};route.push({to,kind:'travel'});q=to;
+  }
+  turnTo(target.a);return route;
+ }
+ function routeScore(route,bestHits=Infinity){
+  let q=pose,hits=0,length=0,seconds=0,finished=true;
+  for(const move of route){
+   if(move.kind==='travel')length+=Math.hypot(move.to.x-q.x,move.to.y-q.y);
+   if(!samples(q,move.to,move.kind,(p,kind,dt)=>{
+    if(probes>=maxProbes){searchLimited=true;finished=false;return false;}
+    probes++;seconds+=dt;if(contacts(p,'probe'))hits++;
+    // If a zero/lower-contact alternative already exists, abandon worse scans.
+    if(hits>bestHits){finished=false;return false;}
+   }))return null;
+   q=move.to;
+  }
+  return finished?[hits,seconds,length]:null;
+ }
+ function reposition(target,betweenStrokes){
+  let chosen=makeRoute(target),isDetour=false;
+  if(avoidPowder&&powder.cells.size&&probes<maxProbes){
+   let score=routeScore(chosen);
+   if(score){
+    const consider=(route,detour)=>{const candidate=routeScore(route,score[0]);if(candidate&&tupleLess(candidate,score)){chosen=route;score=candidate;isDetour=detour;}};
+    if(score[0]>0){
+     consider(makeRoute(target,[],false),false);consider(makeRoute(target,[],true),false);
+     if(betweenStrokes&&score[0]>0){
+      // Two L-shaped passages and four perimeter corridors keep the ground
+      // contact footprints outside the currently drawn powder when possible.
+      const pad=envelope+CELL*2,x0=powder.minX*CELL-pad,x1=(powder.maxX+1)*CELL+pad,y0=powder.minY*CELL-pad,y1=(powder.maxY+1)*CELL+pad;
+      const waypoints=[[[pose.x,target.y]],[[target.x,pose.y]],[[pose.x,y0],[target.x,y0]],[[pose.x,y1],[target.x,y1]],[[x0,pose.y],[x0,target.y]],[[x1,pose.y],[x1,target.y]]];
+      for(const w of waypoints){if(searchLimited)break;consider(makeRoute(target,w),true);if(score[0]===0)break;}
+     }
+    }
+   }
+  }else if(avoidPowder&&powder.cells.size)searchLimited=true;
+  if(isDetour)detours++;for(const move of chosen)execute(move.to,move.kind);
+ }
+ sample(pose,'travel',0);
+ for(const p of ordered)for(let i=1;i<p.length;i++){
+  const a=p[i-1],b=p[i];if(distance(a,b)<1e-7)continue;
+  const h=Math.atan2(b[1]-a[1],b[0]-a[0]);reposition(axleAt(a,h,g),i===1);execute(axleAt(b,h,g),'draw');
+ }
+ // Compact risk preview: retain a bounded, representative subset of affected grid cells.
+ const affectedCells=powder.affected.size,markedCells=powder.cells.size,locations=[],stride=Math.max(1,Math.ceil(affectedCells/1400));let index=0;
+ for(const k of powder.affected)if(index++%stride===0)locations.push(keyPoint(k));
+ return {frames,moves,drawLength,travelLength,elapsed,risky,crossings,ordering,avoidPowder,detours,searchLimited,phaseTime,contactTime,phaseRiskTime,partEvents,phaseEvents,
+  powderContact:{cellMm:CELL,affectedCells,markedCells,areaMm2:affectedCells*CELL*CELL,fraction:markedCells?affectedCells/markedCells:0,locations},
+  operatingBounds:{minX,minY,maxX,maxY},start:frames[0]};
+}
+export function planBest(paths,g,options={}){
+ const baseline=plan(paths,g,{...options,avoidPowder:false,ordering:'nearest'});let best=baseline,tried=1,failed=0,anyLimited=false;
+ const count=paths.reduce((n,p)=>n+p.length,0);
+ // Bounded search retains the exact original stroke geometry and prioritizes
+ // lower modeled powder exposure without increasing baseline contact samples.
+ const strategies=count<=650&&baseline.frames.length<24000?['nearest','inside-out','outside-in','inside-reverse','bottom-up']:count<=2200&&baseline.frames.length<45000?['nearest','inside-out']:['nearest'];
+ for(const ordering of strategies){
+  if(best.risky===0)break;
+  try{
+   const alt=plan(paths,g,{...options,avoidPowder:true,ordering,maxProbes:count<=650?55000:24000});tried++;anyLimited||=alt.searchLimited;
+   const a=[alt.powderContact.affectedCells,alt.risky,alt.crossings,alt.elapsed],b=[best.powderContact.affectedCells,best.risky,best.crossings,best.elapsed];
+   if(alt.risky<=best.risky&&tupleLess(a,b))best=alt;
+  }catch{failed++;}
+ }
+ return {...best,routeSearch:{tried,failed,baselineSamples:baseline.risky,baselineEvents:baseline.crossings,baselineCells:baseline.powderContact.affectedCells,baselineTravelMm:baseline.travelLength,baselineSeconds:baseline.elapsed,contactFree:best.risky===0,limited:best.risky>0&&(anyLimited||strategies.length<5||failed>0)}};
+}
 export function sampleFlower(){const paths=[];for(let i=0;i<8;i++){const a=i*Math.PI/4,p=[];for(let j=0;j<=24;j++){const t=j*2*Math.PI/24,x=11*Math.sin(t),y=55+26*Math.cos(t);p.push([x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]);}paths.push(p);}
  for(const r of [13,22,92])paths.push(Array.from({length:41},(_,i)=>[r*Math.cos(i*Math.PI/20),r*Math.sin(i*Math.PI/20)]));return paths;}

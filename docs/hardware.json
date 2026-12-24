@@ -56,12 +56,18 @@
     ],
     "nozzle_offset_forward_estimate": -48,
     "nozzle_offset_left_estimate": 8,
-    "caster_offset_forward_estimate": 84
+    "caster_offset_forward_estimate": 84,
+    "wheel_contact_radius": null,
+    "wheel_contact_radius_estimate": 23,
+    "caster_contact_radius": null,
+    "caster_contact_radius_estimate": 10,
+    "caster_offset_forward": null
   },
   "calibration": {
     "deposited_widths_mm": null,
     "position_error_mm": null,
-    "safe_speed_mm_s": null
+    "safe_speed_mm_s": null,
+    "powder_flow_g_s": null
   },
   "workspace": {
     "minimum_design_side_mm": 609.6

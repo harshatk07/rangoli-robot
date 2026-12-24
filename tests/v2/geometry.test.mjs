@@ -21,3 +21,35 @@ test('invalid raster rejected',()=>assert.throws(()=>rasterPaths(new Uint8Array(
 test('sample pattern has finite result',()=>{const p=fit(sampleFlower(),MIN_SIDE,MIN_SIDE),r=feasibility(p);assert.equal(r.status,'pass');assert.ok(Number.isFinite(r.requiredScale));});
 import {encodeSimulation,packets,fnv1a} from '../../docs/studio/protocol.mjs';
 test('diagnostic BLE packets fit default MTU and preserve data/checksum',()=>{const data=encodeSimulation([[[0,0],[123.4,234.5]],[[0,8],[1,9]]]);const p=packets(data);assert.equal(p[0][0],66);assert.equal(new DataView(p[0].buffer).getUint32(1,true),data.length);assert.equal(new DataView(p[0].buffer).getUint32(5,true),fnv1a(data));assert.ok(p.every(x=>x.length<=20));assert.deepEqual(Uint8Array.from(p.slice(1,-1).flatMap(x=>Array.from(x.slice(3)))),data);assert.equal(p.at(-1)[0],69);assert.throws(()=>packets(new Uint8Array(32769)));});
+
+test('isolated stroke has no modeled wheel/caster contact and preserves drawing length',()=>{
+ const p=planBest([[[0,0],[100,0]]],{forward:-48,left:8,track:212});
+ assert.equal(p.risky,0);assert.equal(p.powderContact.affectedCells,0);assert.equal(p.routeSearch.contactFree,true);assert.equal(p.routeSearch.limited,false);close(p.drawLength,100);
+});
+test('powder grid detects contact during drawing, dry travel and turns',()=>{
+ const p=plan([[[0,0],[200,0]],[[0,106],[200,106]]],{forward:0,left:0,track:212});
+ assert.ok(p.powderContact.affectedCells>0);assert.ok(p.powderContact.affectedCells<=p.powderContact.markedCells);
+ close(p.powderContact.areaMm2,p.powderContact.affectedCells*p.powderContact.cellMm**2);
+ assert.ok(p.powderContact.fraction>0&&p.powderContact.fraction<=1);
+ assert.ok(p.partEvents.right>0);assert.ok(p.frames.some(f=>f.contactMask&2));
+ for(const phase of ['draw','travel','turn']){assert.ok(p.phaseEvents[phase]>0);assert.ok(p.phaseRiskTime[phase]<=p.phaseTime[phase]+1e-9);}
+ close(Object.values(p.phaseTime).reduce((a,b)=>a+b),p.elapsed);
+ close(Object.values(p.phaseRiskTime).reduce((a,b)=>a+b),p.contactTime);
+ assert.ok(p.powderContact.locations.length<=1400);
+});
+test('slower movement changes elapsed time but does not eliminate geometric powder contact',()=>{
+ const paths=[[[0,0],[200,0]],[[0,106],[200,106]]],g={forward:0,left:0,track:212};
+ const a=plan(paths,g,{speed:20,travelSpeed:40,turnRate:.7}),b=plan(paths,g,{speed:40,travelSpeed:80,turnRate:1.4});
+ close(a.elapsed,2*b.elapsed);assert.equal(a.risky,b.risky);assert.equal(a.powderContact.affectedCells,b.powderContact.affectedCells);assert.deepEqual(a.partEvents,b.partEvents);close(a.contactTime,2*b.contactTime);
+});
+test('bounded route search finds fewer affected cells on a two-line fixture',()=>{
+ const paths=[[[0,0],[200,0]],[[0,106],[200,106]]],g={forward:0,left:0,track:212};
+ const p=planBest(paths,g);
+ assert.ok(p.powderContact.affectedCells<p.routeSearch.baselineCells);assert.ok(p.risky<=p.routeSearch.baselineSamples);
+ assert.ok(p.detours>0);assert.equal(p.routeSearch.contactFree,false);close(p.drawLength,400);
+});
+test('caster and uncertainty are included in modeled footprint',()=>{
+ const paths=[[[0,0],[200,0]],[[100,-100],[100,100]]],g={forward:-48,left:8,track:212};
+ const p=plan(paths,g,{error:0}),q=plan(paths,g,{error:10});
+ assert.ok(q.powderContact.affectedCells>=p.powderContact.affectedCells);assert.ok(q.partEvents.caster>0);assert.ok(q.operatingBounds.maxX>=p.operatingBounds.maxX);
+});

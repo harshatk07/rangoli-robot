@@ -1,14 +1,14 @@
-import {FT} from './geometry.mjs';
+import {FT} from './geometry.mjs?v=8';
 import {readSVG} from './svg.mjs';
 import {RobotConnection,bluetoothSupport,connectionError} from './ble.mjs?v=6';
 import {getPreset} from './presets.mjs?v=7';
-import {Preview} from './preview.mjs?v=6';
+import {Preview} from './preview.mjs?v=8';
 const $=id=>document.getElementById(id);
 const preview=new Preview($('canvas'));
 let input=getPreset('flower'),result=null,shown=null,shownConfig=null,gate=4,view='selected',zoom=1,worker=null,serial=0;
 let playing=false,playToken=0,playTime=0,last=0,frameIndex=0,config=null,loadedRaster=null,busy=false,connecting=false,transferring=false,clearing=false;
-const defaults={width:2,height:2,speed:35,lineWidth:5,error:1.5,feature:8,track:212,forward:-48,left:8,tolerance:1,polarity:'auto',resolution:'640'};
-const controls=['analyze','applySimplify','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
+const defaults={width:2,height:2,speed:35,travelSpeed:80,turnRate:1.4,wheelRadius:23,casterRadius:10,casterForward:84,powderFlow:'',lineWidth:5,error:1.5,feature:8,track:212,forward:-48,left:8,tolerance:1,polarity:'auto',resolution:'640'};
+const controls=['analyze','applySimplify','file','width','height','speed','travelSpeed','turnRate','wheelRadius','casterRadius','casterForward','powderFlow','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
 let support=bluetoothSupport(),supportCheck=0;
 function syncConnection(){
  const on=Boolean(connection.control);
@@ -66,7 +66,7 @@ $('transfer').onclick=async()=>{
 };
 function ask(type,payload){
  if(worker)throw Error('Processing is already running.');
- const active=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'}),id=++serial;worker=active;
+ const active=new Worker(new URL('./worker.mjs?v=8',import.meta.url),{type:'module'}),id=++serial;worker=active;
  return new Promise((resolve,reject)=>{
   let finished=false;const timeout=setTimeout(()=>finish(Error('Processing took too long. Try a simpler design or lower raster resolution.')),30000);
   function finish(error,value){if(finished)return;finished=true;clearTimeout(timeout);active.terminate();if(worker===active)worker=null;error?reject(error):resolve(value);}
@@ -74,9 +74,9 @@ function ask(type,payload){
   active.onmessageerror=()=>finish(Error('Processing result could not be read.'));try{active.postMessage({id,type,...payload});}catch(e){finish(e);}
  });
 }
-const fieldNames={width:'drawing width',height:'drawing height',speed:'drawing speed',lineWidth:'deposited line width',error:'position error',feature:'minimum feature size',track:'wheel track',forward:'nozzle forward offset',left:'nozzle lateral offset',tolerance:'geometry tolerance'};
+const fieldNames={width:'drawing width',height:'drawing height',speed:'drawing speed',travelSpeed:'dry travel speed',turnRate:'turn rate',wheelRadius:'wheel contact radius',casterRadius:'caster contact radius',casterForward:'caster offset',powderFlow:'measured powder flow',lineWidth:'deposited line width',error:'position error',feature:'minimum feature size',track:'wheel track',forward:'nozzle forward offset',left:'nozzle lateral offset',tolerance:'geometry tolerance'};
 const n=id=>{const a=$(id),v=a.valueAsNumber;if(!Number.isFinite(v)||!a.checkValidity()){if(a.closest('details'))a.closest('details').open=true;a.reportValidity();throw Error('Check the '+fieldNames[id]+'.');}return v;};
-function readSettings(){return {width:n('width')*FT,height:n('height')*FT,speed:n('speed'),calibration:{lineWidth:n('lineWidth'),error:n('error'),minFeature:n('feature')},geometry:{track:n('track'),forward:n('forward'),left:n('left')},simplify:$('simplify').checked,tolerance:n('tolerance'),gate};}
+function readSettings(){return {width:n('width')*FT,height:n('height')*FT,speed:n('speed'),travelSpeed:n('travelSpeed'),turnRate:n('turnRate'),powderFlow:$('powderFlow').value===''?null:n('powderFlow'),calibration:{lineWidth:n('lineWidth'),error:n('error'),minFeature:n('feature')},geometry:{track:n('track'),forward:n('forward'),left:n('left'),wheelRadius:n('wheelRadius'),casterRadius:n('casterRadius'),casterForward:n('casterForward')},simplify:$('simplify').checked,tolerance:n('tolerance'),gate};}
 function setBusy(on){
  busy=on;for(const id of controls)$(id).disabled=on;for(const b of document.querySelectorAll('#gate button,[data-size],[data-preset]'))b.disabled=on;
  $('analyze').innerHTML=on?'Processing…':'Analyze design <span aria-hidden="true">→</span>';syncConnection();
@@ -92,18 +92,20 @@ function invalidate({clear=false}={}){
  stopPlayback();result=null;config=null;if(clear){shown=null;shownConfig=null;}
  for(const id of ['play','pause','stop','resize','export','transfer'])$(id).disabled=true;
  $('play').textContent='▶ Simulate';$('progressLabel').textContent='Needs analysis';$('verdict').className='verdict pending';$('verdict').textContent='Settings changed. Analyze to update the plan.';
+ $('riskVerdict').className='verdict pending';$('riskVerdict').textContent='Analyze to update powder-contact estimates.';$('riskAdvice').textContent='Analyze to compare routes.';
  $('canvasState').textContent=shown?'Previous preview — settings changed':'Analysis needed';overlay(shown?'ready':'idle','Ready for a pattern','Analyze to generate a drawing preview');
- for(const id of ['recommendation','gap','issues','operating','mDraw','mTravel','mTime','mRisk','strokeCount'])$(id).textContent='—';$('simplificationInfo').textContent='Analyze to update simplification results.';
+ for(const id of ['recommendation','gap','issues','operating','mDraw','mTravel','mTime','mRisk','strokeCount','timingBreakdown','powderEstimate','totalTravel','riskArea','riskFraction','riskDuration','riskParts','riskPhases','riskImprovement','riskRoute'])$(id).textContent='—';$('simplificationInfo').textContent='Analyze to update simplification results.';
  $('warnings').replaceChildren(Object.assign(document.createElement('li'),{textContent:'Analyze the current settings before reviewing.'}));render();
 }
 async function analyze(){
- if(busy)return;invalidate();setBusy(true);$('verdict').textContent='Analyzing geometry and movement…';$('canvasState').textContent='Analyzing';overlay('loading','Analyzing pattern…','Calculating stroke spacing, path length and robot movement');
+ if(busy)return;invalidate();setBusy(true);$('verdict').textContent='Analyzing geometry and movement…';$('canvasState').textContent='Analyzing';overlay('loading','Analyzing pattern…','Comparing wheel-clearance routes and estimating movement');
  try{
   config=readSettings();
   result=await ask('analyze',{paths:input.paths,...config});
   shown=result;shownConfig=config;update();overlay('ready');render();
  }catch(e){
   result=null;config=null;$('verdict').className='verdict warn';$('verdict').textContent=e.message;
+  $('riskVerdict').className='verdict warn';$('riskVerdict').textContent='Route assessment unavailable.';
   $('canvasState').textContent=shown?'Previous preview — analysis failed':'Analysis failed';overlay(shown?'ready':'idle','Could not analyze pattern',e.message);render();
  }finally{setBusy(false);}
 }
@@ -148,7 +150,7 @@ for(const b of $('gate').querySelectorAll('button'))b.onclick=()=>{setGate(Numbe
 function syncSizes(){for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',Number(b.dataset.size)===$('width').valueAsNumber&&Number(b.dataset.size)===$('height').valueAsNumber);}
 for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncSizes();analyze();};
 for(const b of $('viewMode').querySelectorAll('button'))b.onclick=()=>{if(playing&&b.dataset.view!=='motion'){stopPlayback(false);$('progressLabel').textContent='Paused';$('play').disabled=!result;$('play').textContent='▶ Resume';}setView(b.dataset.view);};
-for(const id of ['width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance'])$(id).oninput=()=>{$('tolText').textContent=$('tolerance').value+' mm';syncSizes();invalidate();};
+for(const id of ['width','height','speed','travelSpeed','turnRate','wheelRadius','casterRadius','casterForward','powderFlow','lineWidth','error','feature','track','forward','left','simplify','tolerance'])$(id).oninput=()=>{$('tolText').textContent=$('tolerance').value+' mm';syncSizes();invalidate();};
 $('analyze').onclick=analyze;$('applySimplify').onclick=analyze;
 $('resetSettings').onclick=()=>{
  const retraceNeeded=loadedRaster&&($('polarity').value!==defaults.polarity||$('resolution').value!==defaults.resolution);
@@ -157,17 +159,32 @@ $('resetSettings').onclick=()=>{
 function recommend(){const s=result?.analysis.requiredScale;if(!Number.isFinite(s))return null;const roundUp=x=>Math.max(2,Math.ceil((x-1e-8)*10)/10);return [roundUp(config.width/FT*s),roundUp(config.height/FT*s)];}
 $('resize').onclick=()=>{const rec=recommend();if(rec&&rec.every(x=>x<=30)){$('width').value=rec[0];$('height').value=rec[1];syncSizes();analyze();}};
 const fmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:1});
+const duration=s=>Math.floor(Math.round(s)/60)+'m '+Math.round(s)%60+'s';
 function update(){
  const a=result.analysis,p=result.simulation,rec=recommend();
  $('verdict').className='verdict '+(a.status==='pass'?'pass':'warn');$('verdict').textContent=a.incomplete?'Analysis incomplete — simplify and recheck.':a.status==='resize'?'Details may be too close. Resize or simplify.':'Estimated stroke spacing passes. Physical feasibility is not verified.';
- $('canvasState').textContent=a.incomplete?'Partial analysis':a.status==='resize'?'Review spacing':'Preview ready';
+ $('canvasState').textContent=a.incomplete?'Partial analysis':a.status==='resize'?'Review spacing':p.risky?'Powder contact predicted':'Preview ready';
  $('recommendation').textContent=rec?rec.map(x=>x.toFixed(1)).join(' × ')+' ft'+(a.incomplete?' (partial)':''):'Unknown';
  $('gap').textContent=fmt(a.gap)+' mm';$('issues').textContent=(a.issues.length>=150?'150+':a.issues.length)+' flagged';
  const b=p.operatingBounds;$('operating').textContent=fmt((b.maxX-b.minX)/FT)+' × '+fmt((b.maxY-b.minY)/FT)+' ft';$('strokeCount').textContent=String(result.paths.length);
- $('mDraw').textContent=fmt(p.drawLength/1000)+' m';$('mTravel').textContent=fmt(p.travelLength/1000)+' m';$('mTime').textContent=Math.floor(Math.round(p.elapsed)/60)+'m '+Math.round(p.elapsed)%60+'s';$('mRisk').textContent=String(p.crossings);
+ $('mDraw').textContent=fmt(p.drawLength/1000)+' m';$('mTravel').textContent=fmt(p.travelLength/1000)+' m';$('mTime').textContent=duration(p.elapsed);$('mRisk').textContent=String(p.crossings);
+ $('totalTravel').textContent=fmt((p.drawLength+p.travelLength)/1000)+' m';
+ $('timingBreakdown').textContent=[p.phaseTime.draw,p.phaseTime.travel,p.phaseTime.turn].map(duration).join(' / ');
+ $('powderEstimate').textContent=config.powderFlow===null?'Flow not measured':fmt(config.powderFlow*p.phaseTime.draw)+' g';
+ const pc=p.powderContact,rs=p.routeSearch;
+ $('riskVerdict').className='verdict '+(p.risky?'warn':'pass');
+ $('riskVerdict').textContent=p.risky?'Powder contact predicted — no contact-free route found.':'No contact detected in this model — not physically verified.';
+ $('riskArea').textContent=fmt(pc.areaMm2/100)+' cm²';
+ $('riskFraction').textContent=fmt(pc.fraction*100)+'%';
+ $('riskDuration').textContent=duration(p.contactTime);
+ $('riskParts').textContent=[p.partEvents.left,p.partEvents.right,p.partEvents.caster].join(' / ');
+ $('riskPhases').textContent=[p.phaseEvents.draw,p.phaseEvents.travel,p.phaseEvents.turn].join(' / ');
+ $('riskImprovement').textContent=rs.baselineCells?fmt((1-pc.affectedCells/rs.baselineCells)*100)+'% fewer modeled cells':'Direct route had no contact';
+ $('riskRoute').textContent=rs.tried+' / '+p.detours+(rs.limited?' (bounded)':'');
+ $('riskAdvice').textContent=p.risky?'Try a larger drawing or simpler design, then analyze again. Orange marks in Robot view show modeled contact; percentages are not measured damage.':'Orange marks in Robot view indicate modeled contact if present. Clearance and speed still require supervised physical validation.';
  $('resize').disabled=!rec||a.requiredScale<=1.00001||a.incomplete||rec.some(x=>x>30);
  const s=result.simplification;$('simplificationInfo').textContent=s?s.removed+' removed strokes · '+s.pointsBefore+' → '+s.pointsAfter+' points · '+fmt(s.maxDeviation)+' mm retained-vertex deviation. Compare original.':'Original preserved; no simplification applied.';
- const notes=[...input.warnings,'Geometry and deposited line widths are provisional until physical calibration.','Spacing is heuristic: review crossings, joins, curves and flagged samples.',p.risky?'The estimated wheel/caster path may contact powder. No collision-free route is guaranteed.':'No contact detected in this approximate preview; physical results can differ.','Simulation includes gate-off turning/repositioning between straight segments. Actual curvature tracking and gate timing are not implemented.',...(rec?.some(x=>x>30)?['Estimated size exceeds the 30 ft UI limit. Try simplifying.']:[])];
+ const notes=[...input.warnings,'Geometry and deposited line widths are provisional until physical calibration.','Spacing is heuristic: review crossings, joins, curves and flagged samples.',p.risky?'No contact-free route found in this bounded search. Speed changes alone do not remove geometric contact.':'No contact detected in this approximate preview; physical results can differ.','Contact estimates use conservative 4 mm grid cells and circular wheel/caster footprints with position uncertainty. Actual smudging is not measured.','Operating bounds can extend beyond the drawing area. Check free floor space; the model starts on a blank floor at the first stroke and does not include docking or exit.','Simulation includes gate-off turning/repositioning between straight segments. Actual curvature tracking and gate timing are not implemented.',...(rec?.some(x=>x>30)?['Estimated size exceeds the 30 ft UI limit. Try simplifying.']:[])];
  $('warnings').replaceChildren(...notes.map(text=>Object.assign(document.createElement('li'),{textContent:text})));$('play').disabled=false;$('stop').disabled=false;$('export').disabled=false;syncConnection();$('progressLabel').textContent='Ready';
 }
 function render(){
@@ -192,7 +209,7 @@ function tick(now,token){
 }
 $('export').onclick=()=>{
  if(!result)return;
- const file={format:'rangoli-simulation-v2',real_motion_enabled:false,source:input.source,configuration:config,paths_mm:result.paths,analysis:result.analysis,simulation:{draw_mm:result.simulation.drawLength,travel_mm:result.simulation.travelLength,time_s:result.simulation.elapsed,estimated_contact_events:result.simulation.crossings},note:'Simulation only; not executable robot commands.'};
+ const file={format:'rangoli-simulation-v2',real_motion_enabled:false,source:input.source,configuration:config,paths_mm:result.paths,analysis:result.analysis,simulation:{draw_mm:result.simulation.drawLength,travel_mm:result.simulation.travelLength,time_s:result.simulation.elapsed,estimated_contact_events:result.simulation.crossings,powder_contact:result.simulation.powderContact,contact_time_s:result.simulation.contactTime,phase_time_s:result.simulation.phaseTime,phase_contact_time_s:result.simulation.phaseRiskTime,contact_episodes_by_part:result.simulation.partEvents,contact_episodes_by_phase:result.simulation.phaseEvents,route_search:result.simulation.routeSearch,operating_bounds_mm:result.simulation.operatingBounds,estimated_powder_g:config.powderFlow===null?null:config.powderFlow*result.simulation.phaseTime.draw},note:'Simulation only; not executable robot commands.'};
  const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rangoli-simulation.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 if('ResizeObserver'in window)new ResizeObserver(render).observe($('canvas'));else window.addEventListener('resize',render);
@@ -201,8 +218,8 @@ window.addEventListener('online',network);window.addEventListener('offline',netw
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 async function boot(){
  setBusy(true);overlay('loading','Preparing workspace…','Loading your robot’s simulation baseline');
- try{const r=await fetch('./hardware.json',{signal:AbortSignal.timeout(4000)});if(r.ok){const h=await r.json(),g=h.geometry_mm;if(g){defaults.track=g.wheel_track??g.wheel_track_estimate??212;defaults.forward=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;defaults.left=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;}}}catch{}
- for(const k of ['track','forward','left'])$(k).value=defaults[k];setBusy(false);syncSizes();analyze();
+ try{const r=await fetch('./hardware.json',{signal:AbortSignal.timeout(4000)});if(r.ok){const h=await r.json(),g=h.geometry_mm;if(g){defaults.track=g.wheel_track??g.wheel_track_estimate??212;defaults.forward=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;defaults.left=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;defaults.wheelRadius=g.wheel_contact_radius??g.wheel_contact_radius_estimate??23;defaults.casterRadius=g.caster_contact_radius??g.caster_contact_radius_estimate??10;defaults.casterForward=g.caster_offset_forward??g.caster_offset_forward_estimate??84;}}}catch{}
+ for(const k of ['track','forward','left','wheelRadius','casterRadius','casterForward'])$(k).value=defaults[k];setBusy(false);syncSizes();analyze();
 }
 function drawMotif(canvas,paths,color='#29362c',lineWidth=2.5){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
