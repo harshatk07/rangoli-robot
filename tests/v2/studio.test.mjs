@@ -93,3 +93,25 @@ test('BLE discovery verifies service and diagnostic lock before accepting connec
 test('Bluetooth connection modal replaces hidden footer error',()=>{
  const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');assert.ok(!html.includes('Local processing · No paid backend · Hardware validation pending'));assert.match(html,/<dialog id="connectionDialog"/);assert.match(html,/id="scanRobot"/);
 });
+
+test('approved two-column robot layout retains functional controls, sample cards and progress',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
+ assert.match(html,/<title>Rangoli Robot — Team 12<\/title>/);
+ assert.ok(!html.includes('Rangoli Studio'));
+ assert.ok(html.indexOf('id="workspace"')<html.indexOf('id="design"'));
+ assert.deepEqual([...html.matchAll(/data-preset="([^"]+)"/g)].map(m=>m[1]),['flower','kolam','mandala']);
+ for(const id of ['file','preset','progress','progressPercent','progressLabel','workspaceSize','width','height','analyze','connect','resize','export','simplify','transfer','stopRobot'])
+  assert.ok(html.includes('id="'+id+'"'),id);
+ for(const n of [3,4,5])assert.ok(html.includes('data-gate="'+n+'"'));
+ const main=fs.readFileSync(new URL('../../docs/studio/main.mjs',import.meta.url),'utf8');
+ assert.match(main,/for\(const b of presetCards\)b\.onclick/);
+ assert.match(main,/markPreset\(null\)/);
+ assert.match(main,/progressPercent/);
+});
+test('cache version matches the changed module and stylesheet URLs',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
+ const main=fs.readFileSync(new URL('../../docs/studio/main.mjs',import.meta.url),'utf8');
+ const sw=fs.readFileSync(new URL('../../docs/sw.js',import.meta.url),'utf8');
+ for(const match of html.matchAll(/(?:href|src)="(\.\/studio\/[^"]+\?v=\d+)"/g))assert.ok(sw.includes(match[1]),match[1]);
+ for(const match of main.matchAll(/from '(\.\/[^']+\?v=\d+)'/g))assert.ok(sw.includes('./studio/'+match[1].slice(2)),match[1]);
+});

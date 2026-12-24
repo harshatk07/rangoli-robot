@@ -3,45 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#172b29">
+<meta name="theme-color" content="#F1F0E9">
 <meta name="description" content="Design, evaluate and simulate rangoli patterns for the RANGOLI robot.">
-<title>Rangoli Studio — Team 12</title>
+<title>Rangoli Robot — Team 12</title>
 <link rel="icon" href="./studio/icon-192.png">
 <link rel="apple-touch-icon" href="./studio/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./studio/studio.css?v=5">
+<link rel="stylesheet" href="./studio/studio.css?v=6">
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
 <header class="topbar">
   <div class="top-inner">
-    <a class="brand" href="./" aria-label="Rangoli Studio home"><img src="./studio/icon-192.png" width="40" height="40" alt=""><span>RANGOLI <span>Studio</span></span></a>
-    <nav class="navigation" aria-label="Workspace navigation">
-      <a href="#design" class="nav-item">Design</a>
-      <a href="#workspace" class="nav-item">Simulation</a>
-      <a href="#feasibility" class="nav-item">Analysis</a>
-    </nav>
+    <div class="brand">
+      <canvas id="brandMark" width="112" height="112" aria-hidden="true"></canvas>
+      <div class="brand-copy">
+        <h1>RANGOLI ROBOT</h1>
+        <p>Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control</p>
+        <p class="college">Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering &amp; Technology (Autonomous)</p>
+        <p class="department">Department of CSE (IoT) · Team Number: 12</p>
+      </div>
+    </div>
     <div class="top-actions">
-      <span class="connectivity"><i></i><span id="onlineState">Website online</span></span>
+      <div class="mode-chip"><span class="mode-dot"></span><span>Simulation mode</span></div>
+      <span class="device-status" id="deviceStatus">Disconnected</span>
       <button class="connect-btn" id="connect" type="button" aria-haspopup="dialog" aria-controls="connectionDialog">Connect robot</button>
     </div>
   </div>
 </header>
+<div class="ornaments" aria-hidden="true">
+  <canvas class="ornament ornament-one" width="300" height="300" data-motif="mandala"></canvas>
+  <canvas class="ornament ornament-two" width="300" height="300" data-motif="mandala"></canvas>
+  <canvas class="ornament ornament-three" width="300" height="300" data-motif="mandala"></canvas>
+  <canvas class="ornament ornament-four" width="300" height="300" data-motif="mandala"></canvas>
+</div>
 <main class="shell">
-  <section class="project-header" aria-label="Final year project">
-    <div class="project-identity"><span>Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering &amp; Technology (Autonomous)</span><small>Department of CSE (IoT)</small></div>
-    <div class="team-number"><span>Team Number</span><strong>12</strong></div>
-    <h1>Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control</h1>
-  </section>
-  <div class="page-head">
-    <div><h2>Design workspace</h2><p>Create a pattern, check its feasibility and preview the robot's drawing path.</p></div>
-    <div class="mode-chip"><span class="mode-dot"></span><div><strong>Simulation mode</strong><small>Physical motion locked</small></div></div>
-  </div>
   <div class="layout">
-    <aside class="panel inspector" id="design">
-      <div class="panel-head"><div><h2>Design settings</h2><p>Pattern &amp; drawing area</p></div><button class="text-button" id="resetSettings" title="Restore default simulation settings">Reset</button></div>
-      <div class="panel-body">
-        <h3>Import artwork</h3>
+    <section class="workspace" id="workspace" aria-label="Simulation workspace">
+      <section class="panel preview-panel">
+        <div class="preview-head"><div><h2>Workspace preview</h2><p id="previewSource">Lotus rosette</p></div><span id="workspaceSize" class="size-badge">2 × 2 ft</span></div>
+        <div class="choices view-tabs" id="viewMode" role="group" aria-label="Preview mode"><button data-view="selected" aria-pressed="true">Planned</button><button data-view="original" aria-pressed="false">Original</button><button data-view="motion" aria-pressed="false">Robot</button></div>
+        <div class="canvas-box" id="canvasBox">
+          <div class="canvas-toolbar"><span class="canvas-label"><span class="live-dot"></span><span id="canvasState">Preparing preview</span></span><div class="zoom"><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom" title="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button></div></div>
+          <canvas id="canvas" aria-label="Drawing area, selected rangoli and robot movement preview"></canvas>
+          <div class="canvas-empty" id="canvasEmpty" hidden><span class="spinner" aria-hidden="true"></span><strong id="canvasMessage">Preparing workspace…</strong><small id="canvasSub">Processing locally on your device</small></div>
+          <div id="canvasInfo" class="canvas-info">Preparing preview…</div>
+          <div class="axis" aria-hidden="true"><span>Y</span><span>↳ X</span></div>
+        </div>
+        <div class="legend"><span><i class="legend-draw"></i>Design path</span><span><i class="legend-executed"></i>Simulated trace</span><span><i class="legend-travel"></i>Dry travel</span><span><i class="legend-flag"></i>Spacing concern</span></div>
+        <div class="playback">
+          <div class="controls"><button id="play" class="primary" disabled>▶ Simulate</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Reset</button></div>
+          <div class="play-rate"><label for="rate">Speed</label><select id="rate"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></div>
+        </div>
+      </section>
+      <section class="panel progress-panel" aria-labelledby="progressHeading">
+        <div class="progress-head"><h2 id="progressHeading">Drawing progress</h2><strong id="progressPercent">0%</strong></div>
+        <progress id="progress" value="0" max="100" aria-label="Simulation progress"></progress>
+        <p id="progressLabel" role="status">Not started</p>
+      </section>
+      <section class="panel connection" aria-label="Robot connection">
+        <div class="device-avatar" aria-hidden="true"><span>⌁</span></div>
+        <div class="device-body"><h2>Robot connection</h2><p id="connectionStatus" role="status">Not connected. You can simulate without hardware.</p><small>ESP32-S3 · BLE diagnostic mode · Physical motion locked</small></div>
+        <div class="controls"><button id="transfer" class="secondary" disabled>Send test plan</button><button id="stopRobot" class="secondary" disabled>Clear robot buffer</button></div>
+      </section>
+    </section>
+    <div class="settings-column" id="design">
+      <section class="panel import-panel">
+        <div class="panel-head"><div><h2>Upload rangoli design</h2><p>Choose a black-and-white image or SVG outline.</p></div></div>
+        <div class="panel-body">
         <div id="dropzone" class="upload">
           <input type="file" id="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" aria-label="Upload a pattern">
           <span class="upload-icon" aria-hidden="true">↥</span>
@@ -49,13 +78,22 @@
           <span class="browse-label">Browse files</span>
         </div>
         <div class="file-info"><span class="file-dot"></span><span id="fileName">Lotus rosette</span><span id="fileType" class="file-type">Sample</span></div>
-        <div class="sample-row"><label class="sr-only" for="preset">Sample pattern</label><select id="preset"><option value="flower">Lotus rosette</option><option value="kolam">Diamond kolam</option><option value="mandala">Geometric mandala</option></select><button id="sample" class="secondary">Load</button></div>
+          <h3 class="sample-heading">Or choose a built-in pattern</h3>
+          <div id="preset" class="preset-cards" role="group" aria-label="Built-in sample patterns">
+            <button type="button" data-preset="flower" aria-pressed="true"><canvas width="104" height="104" data-motif="flower" aria-hidden="true"></canvas><span>Lotus</span></button>
+            <button type="button" data-preset="kolam" aria-pressed="false"><canvas width="104" height="104" data-motif="kolam" aria-hidden="true"></canvas><span>Kolam</span></button>
+            <button type="button" data-preset="mandala" aria-pressed="false"><canvas width="104" height="104" data-motif="mandala" aria-hidden="true"></canvas><span>Mandala</span></button>
+          </div>
         <div class="sample-download"><span>Download test pattern</span><a href="./samples/lotus.svg" download>SVG</a><a href="./samples/lotus.png" download>PNG</a></div>
-        <div class="section"><h3>Drawing area</h3>
+          <button id="analyze" class="primary full analyze-button">Analyze design <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <section class="panel inspector">
+        <div class="panel-head"><div><h2>Drawing size</h2><p>Adjust the pattern and powder outlet.</p></div><button class="text-button" id="resetSettings" title="Restore default simulation settings">Reset</button></div>
+        <div class="panel-body">
           <div class="fields"><label>Width <span class="unit">ft</span><input id="width" type="number" value="2" min="2" max="30" step=".1"></label><label>Height <span class="unit">ft</span><input id="height" type="number" value="2" min="2" max="30" step=".1"></label></div>
           <div class="quick-sizes" role="group" aria-label="Preset drawing area"><button data-size="2" aria-pressed="true">2 × 2</button><button data-size="3" aria-pressed="false">3 × 3</button><button data-size="4" aria-pressed="false">4 × 4</button></div>
           <p class="hint">Minimum 2 × 2 ft. Original proportions are preserved.</p>
-        </div>
         <div class="section"><h3>Powder gate</h3><div class="choices gate-options" id="gate" role="group" aria-label="Powder outlet size">
           <button data-gate="3" aria-pressed="false"><i style="--hole:8px"></i>3 mm</button>
           <button data-gate="4" aria-pressed="true"><i style="--hole:12px"></i>4 mm</button>
@@ -74,39 +112,18 @@
           <label>Raster resolution<select id="resolution"><option value="384">Lite · 384 px</option><option value="640" selected>Balanced · 640 px</option><option value="768">High · 768 px</option></select></label>
           <p class="hint">Values are editable simulation estimates until measured on the robot.</p>
         </details>
-        <button id="analyze" class="primary full analyze-button">Analyze design <span aria-hidden="true">→</span></button>
-      </div>
-    </aside>
-    <section class="workspace" id="workspace" aria-label="Simulation workspace">
-      <section class="panel preview-panel">
-        <div class="preview-head"><div><h2>Pattern preview</h2><p id="previewSource">Lotus rosette</p></div><div class="choices view-tabs" id="viewMode" role="group" aria-label="Preview mode"><button data-view="selected" aria-pressed="true">Planned</button><button data-view="original" aria-pressed="false">Original</button><button data-view="motion" aria-pressed="false">Robot</button></div></div>
-        <div class="canvas-box" id="canvasBox">
-          <div class="canvas-toolbar"><span class="canvas-label"><span class="live-dot"></span><span id="canvasState">Preparing preview</span></span><div class="zoom"><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom" title="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button></div></div>
-          <canvas id="canvas" aria-label="Drawing area, selected rangoli and robot movement preview"></canvas>
-          <div class="canvas-empty" id="canvasEmpty" hidden><span class="spinner" aria-hidden="true"></span><strong id="canvasMessage">Preparing workspace…</strong><small id="canvasSub">Processing locally on your device</small></div>
-          <div id="canvasInfo" class="canvas-info">Preparing preview…</div>
-          <div class="axis" aria-hidden="true"><span>Y</span><span>↳ X</span></div>
-        </div>
-        <div class="legend"><span><i class="legend-draw"></i>Design path</span><span><i class="legend-travel"></i>Dry travel (robot view)</span><span><i class="legend-flag"></i>Spacing concern</span></div>
-        <div class="playback">
-          <div class="controls"><button id="play" class="primary" disabled>▶ Simulate</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Reset</button></div>
-          <div class="play-rate"><label for="rate">Speed</label><select id="rate"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></div>
-          <div class="progress"><progress id="progress" value="0" max="100" aria-label="Simulation progress"></progress><span id="progressLabel">Not started</span></div>
         </div>
       </section>
-      <div class="metrics" aria-label="Estimated simulation metrics">
+      <section class="panel statistics" aria-label="Estimated simulation metrics">
+        <div class="panel-head"><h2>Drawing statistics</h2></div>
+        <div class="metrics">
         <article class="metric"><div class="metric-icon" aria-hidden="true">↗</div><span>Drawing length</span><strong id="mDraw">—</strong></article>
         <article class="metric"><div class="metric-icon" aria-hidden="true">⇄</div><span>Dry travel</span><strong id="mTravel">—</strong></article>
         <article class="metric"><div class="metric-icon" aria-hidden="true">◷</div><span>Simulated time</span><strong id="mTime">—</strong></article>
-        <article class="metric"><div class="metric-icon warn-icon" aria-hidden="true">!</div><span>Smudge contacts</span><strong id="mRisk">—</strong></article>
-      </div>
-      <section class="panel connection" aria-label="Robot connection">
-        <div class="device-avatar" aria-hidden="true"><span>⌁</span></div>
-        <div class="device-body"><h2>Robot connection <span class="device-status" id="deviceStatus">Disconnected</span></h2><p id="connectionStatus" role="status">Not connected. You can simulate without hardware.</p><small>ESP32-S3 · BLE diagnostic mode · Physical motion locked</small></div>
-        <div class="controls"><button id="transfer" class="secondary" disabled>Send test plan</button><button id="stopRobot" class="secondary" disabled>Clear robot buffer</button></div>
+        <article class="metric"><div class="metric-icon warn-icon" aria-hidden="true">!</div><span>Estimated contacts</span><strong id="mRisk">—</strong></article>
+        </div>
       </section>
-    </section>
-    <aside class="panel analysis" id="feasibility">
+    <section class="panel analysis" id="feasibility">
       <div class="panel-head"><div><h2>Feasibility</h2><p>Estimated drawing assessment</p></div></div>
       <div class="panel-body">
         <div id="verdict" class="verdict pending" role="status">Waiting for analysis</div>
@@ -117,9 +134,10 @@
         <button id="export" class="primary full export-button" disabled><span aria-hidden="true">↓</span> Export simulation plan</button>
         <p class="hint export-note">JSON export, not executable robot commands.</p>
       </div>
-    </aside>
+    </section>
+    </div>
   </div>
-  <footer><span>Rangoli Studio · Department of CSE (IoT) · Team 12</span></footer>
+  <footer><span>Rangoli Robot · Department of CSE (IoT) · Team 12</span><span class="connectivity"><i></i><span id="onlineState">Website online</span></span></footer>
 </main>
 <dialog id="connectionDialog" class="connection-dialog" aria-labelledby="connectionTitle">
   <div class="dialog-head"><div><h2 id="connectionTitle">Connect your robot</h2><p>Bluetooth Low Energy · RANGOLI V2</p></div><button id="closeConnection" class="dialog-close" type="button" aria-label="Close connection dialog">×</button></div>
@@ -135,6 +153,6 @@
   </div>
   <div class="dialog-actions"><button id="scanRobot" class="primary" type="button">Scan for robot</button><button id="disconnectRobot" class="secondary" type="button" hidden>Disconnect</button><button id="retrySupport" class="secondary" type="button" hidden>Check again</button><button id="doneConnection" class="secondary" type="button">Close</button></div>
 </dialog>
-<script type="module" src="./studio/main.mjs?v=5"></script>
+<script type="module" src="./studio/main.mjs?v=6"></script>
 </body>
 </html>

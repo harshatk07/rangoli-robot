@@ -32,14 +32,14 @@ export class Preview{
   if(fresh){
    this.previous=result;this.signature=key;this.base.width=pw;this.base.height=ph;this.trail.width=pw;this.trail.height=ph;this.painted=0;
    const c=this.base.getContext('2d');transform(c);
-   c.fillStyle='#fffef8';c.fillRect(0,0,config.width,config.height);
+   c.fillStyle='#fdfcf8';c.fillRect(0,0,config.width,config.height);
    const gridStep=Math.max(25,Math.ceil(Math.max(config.width,config.height)/12/25)*25);
-   c.strokeStyle='#e9ede4';c.lineWidth=.75/scale;c.beginPath();
+   c.strokeStyle='#e3e5dc';c.lineWidth=.75/scale;c.beginPath();
    for(let x=0;x<=config.width;x+=gridStep){c.moveTo(x,0);c.lineTo(x,config.height);}
    for(let y=0;y<=config.height;y+=gridStep){c.moveTo(0,y);c.lineTo(config.width,y);}
-   c.stroke();c.strokeStyle='#9fbca8';c.lineWidth=1/scale;c.strokeRect(0,0,config.width,config.height);
+   c.stroke();c.strokeStyle='#aab7aa';c.lineWidth=1/scale;c.strokeRect(0,0,config.width,config.height);
    const paths=view==='original'?result.originalPaths:result.paths;
-   for(const path of paths)drawLine(c,path,view==='motion'?'#c5d3c7':'#1d6b4c',Math.max(config.calibration.lineWidth,.75/scale));
+   for(const path of paths)drawLine(c,path,view==='motion'?'#bdcfc0':'#29362c',Math.max(config.calibration.lineWidth,.75/scale));
    if(view!=='original')for(const issue of result.analysis.issues)circle(c,...issue.point,Math.max(2/scale,2),'#d09b4a');
    if(view==='motion'){
     const frames=simulation.frames;c.beginPath();
@@ -56,7 +56,7 @@ export class Preview{
    const frames=simulation.frames,idx=Math.min(frameIndex,frames.length-1),trail=this.trail.getContext('2d');
    if(idx<this.painted){trail.setTransform(1,0,0,1,0,0);trail.clearRect(0,0,pw,ph);this.painted=0;}
    if(idx>this.painted){transform(trail);trail.beginPath();for(let i=this.painted+1;i<=idx;i++){if(frames[i].draw){trail.moveTo(...frames[i-1].nozzle);trail.lineTo(...frames[i].nozzle);}}
-    trail.strokeStyle='#136447';trail.lineCap='round';trail.lineJoin='round';trail.lineWidth=Math.max(config.calibration.lineWidth,.75/scale);trail.stroke();this.painted=idx;}
+    trail.strokeStyle='#477d58';trail.lineCap='round';trail.lineJoin='round';trail.lineWidth=Math.max(config.calibration.lineWidth,.75/scale);trail.stroke();this.painted=idx;}
    c.drawImage(this.trail,0,0);const f=frames[idx];
    if(f){transform(c);c.save();c.translate(f.x,f.y);c.rotate(f.a);
     c.fillStyle='#dcecdfcc';c.strokeStyle=f.risk?'#b34f32':'#365f50';c.lineWidth=1.3/scale;c.beginPath();

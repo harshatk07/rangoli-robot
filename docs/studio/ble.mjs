@@ -7,7 +7,7 @@ export const DEVICE_NAME='RANGOLI_V2_DIAG';
 // Check the API separately from the physical adapter; a browser may report an
 // unavailable adapter even when it has the API.
 export function bluetoothSupport(secure=globalThis.isSecureContext,bluetooth=globalThis.navigator?.bluetooth){
- if(!secure)return {ok:false,title:'Secure connection required',message:'Open Rangoli Studio using HTTPS or localhost.'};
+ if(!secure)return {ok:false,title:'Secure connection required',message:'Open Rangoli Robot using HTTPS or localhost.'};
  if(typeof bluetooth?.requestDevice!=='function')return {ok:false,title:'Bluetooth not supported here',message:'This browser does not expose Web Bluetooth. Try a compatible browser on a Bluetooth-enabled Windows or Android device, such as Chrome. Simulation still works.'};
  return {ok:true,title:'Ready to scan',message:'Select Scan for robot to open the browser’s Bluetooth chooser.'};
 }

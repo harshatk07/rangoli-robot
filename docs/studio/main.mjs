@@ -1,14 +1,14 @@
 import {FT} from './geometry.mjs';
 import {readSVG} from './svg.mjs';
-import {RobotConnection,bluetoothSupport,connectionError} from './ble.mjs?v=5';
+import {RobotConnection,bluetoothSupport,connectionError} from './ble.mjs?v=6';
 import {getPreset} from './presets.mjs';
-import {Preview} from './preview.mjs';
+import {Preview} from './preview.mjs?v=6';
 const $=id=>document.getElementById(id);
 const preview=new Preview($('canvas'));
 let input=getPreset('flower'),result=null,shown=null,shownConfig=null,gate=4,view='selected',zoom=1,worker=null,serial=0;
 let playing=false,playToken=0,playTime=0,last=0,frameIndex=0,config=null,loadedRaster=null,busy=false,connecting=false,transferring=false,clearing=false;
 const defaults={width:2,height:2,speed:35,lineWidth:5,error:1.5,feature:8,track:212,forward:-48,left:8,tolerance:1,polarity:'auto',resolution:'640'};
-const controls=['analyze','applySimplify','sample','preset','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
+const controls=['analyze','applySimplify','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
 let support=bluetoothSupport(),supportCheck=0;
 function syncConnection(){
  const on=Boolean(connection.control);
@@ -78,7 +78,7 @@ const fieldNames={width:'drawing width',height:'drawing height',speed:'drawing s
 const n=id=>{const a=$(id),v=a.valueAsNumber;if(!Number.isFinite(v)||!a.checkValidity()){if(a.closest('details'))a.closest('details').open=true;a.reportValidity();throw Error('Check the '+fieldNames[id]+'.');}return v;};
 function readSettings(){return {width:n('width')*FT,height:n('height')*FT,speed:n('speed'),calibration:{lineWidth:n('lineWidth'),error:n('error'),minFeature:n('feature')},geometry:{track:n('track'),forward:n('forward'),left:n('left')},simplify:$('simplify').checked,tolerance:n('tolerance'),gate};}
 function setBusy(on){
- busy=on;for(const id of controls)$(id).disabled=on;for(const b of document.querySelectorAll('#gate button,[data-size]'))b.disabled=on;
+ busy=on;for(const id of controls)$(id).disabled=on;for(const b of document.querySelectorAll('#gate button,[data-size],[data-preset]'))b.disabled=on;
  $('analyze').innerHTML=on?'Processing…':'Analyze design <span aria-hidden="true">→</span>';syncConnection();
 }
 function setView(next){view=next;for(const b of $('viewMode').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.view===view);render();}
@@ -87,7 +87,7 @@ $('zoomOut').onclick=()=>setZoom(zoom-.25);$('zoomIn').onclick=()=>setZoom(zoom+
 function overlay(state,title='',sub=''){
  const el=$('canvasEmpty');el.hidden=state==='ready';el.classList.toggle('loading',state==='loading');$('canvasMessage').textContent=title;$('canvasSub').textContent=sub;
 }
-function stopPlayback(reset=true){playing=false;++playToken;if(reset){playTime=0;frameIndex=0;$('progress').value=0;}$('pause').disabled=true;}
+function stopPlayback(reset=true){playing=false;++playToken;if(reset){playTime=0;frameIndex=0;$('progress').value=0;$('progressPercent').textContent='0%';}$('pause').disabled=true;}
 function invalidate({clear=false}={}){
  stopPlayback();result=null;config=null;if(clear){shown=null;shownConfig=null;}
  for(const id of ['play','pause','stop','resize','export','transfer'])$(id).disabled=true;
@@ -114,6 +114,8 @@ async function raster(file){
   return await ask('raster',{pixels:c.getImageData(0,0,w,h).data,width:w,height:h,options:{polarity:$('polarity').value}});
  }finally{bitmap.close();}
 }
+const presetCards=[...document.querySelectorAll('[data-preset]')];
+function markPreset(key){for(const b of presetCards)b.setAttribute('aria-pressed',String(b.dataset.preset===key));}
 function updateFileLabel(name,type){$('fileName').textContent=name;$('fileName').title=name;$('fileType').textContent=type;$('previewSource').textContent=name;}
 async function importFile(f){
  if(!f||busy)return;setBusy(true);stopPlayback();$('canvasState').textContent='Importing pattern';overlay('loading','Importing pattern…','Your file stays on this device');
@@ -123,7 +125,7 @@ async function importFile(f){
   if(svg){next=readSVG(await f.text());loadedRaster=null;}
   else if(/\.(png|jpe?g|webp)$/i.test(f.name)){next=await raster(f);loadedRaster=f;}
   else throw Error('Choose SVG, PNG, JPEG or WebP.');
-  input={...next,source:f.name};updateFileLabel(f.name,svg?'SVG':'Raster');invalidate({clear:true});setView('selected');setZoom(1);
+  input={...next,source:f.name};markPreset(null);updateFileLabel(f.name,svg?'SVG':'Raster');invalidate({clear:true});setView('selected');setZoom(1);
  }catch(e){
   $('verdict').className='verdict warn';$('verdict').textContent='Import failed: '+e.message+' Previous pattern retained.';$('canvasState').textContent=shown?'Previous pattern retained':'Import failed';overlay(shown?'ready':'idle','Could not import pattern',e.message);
   $('file').value='';if(result){$('play').disabled=false;$('stop').disabled=false;}setBusy(false);return;
@@ -134,7 +136,7 @@ $('file').onchange=()=>importFile($('file').files[0]);
 for(const event of ['dragenter','dragover'])$('dropzone').addEventListener(event,e=>{e.preventDefault();if(!busy)$('dropzone').classList.add('drag-over');});
 for(const event of ['dragleave','drop'])$('dropzone').addEventListener(event,e=>{e.preventDefault();$('dropzone').classList.remove('drag-over');});
 $('dropzone').addEventListener('drop',e=>{if(!busy)importFile(e.dataTransfer.files[0]);});
-$('sample').onclick=()=>{input=getPreset($('preset').value);loadedRaster=null;$('file').value='';updateFileLabel(input.source,'Sample');invalidate({clear:true});setView('selected');setZoom(1);analyze();};
+for(const b of presetCards)b.onclick=()=>{if(busy)return;input=getPreset(b.dataset.preset);markPreset(b.dataset.preset);loadedRaster=null;$('file').value='';updateFileLabel(input.source,'Sample');invalidate({clear:true});setView('selected');setZoom(1);analyze();};
 async function retrace(){
  if(!loadedRaster||busy)return;invalidate();setBusy(true);overlay('loading','Tracing raster strokes…','Converting the image to a centreline drawing');
  try{input={...await raster(loadedRaster),source:loadedRaster.name};invalidate({clear:true});}catch(e){$('verdict').className='verdict warn';$('verdict').textContent=e.message;overlay(shown?'ready':'idle','Could not retrace pattern',e.message);setBusy(false);return;}
@@ -145,7 +147,7 @@ function setGate(next,{resetWidth=true}={}){gate=next;for(const b of $('gate').q
 for(const b of $('gate').querySelectorAll('button'))b.onclick=()=>{setGate(Number(b.dataset.gate));invalidate();};
 function syncSizes(){for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',Number(b.dataset.size)===$('width').valueAsNumber&&Number(b.dataset.size)===$('height').valueAsNumber);}
 for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncSizes();analyze();};
-for(const b of $('viewMode').querySelectorAll('button'))b.onclick=()=>{if(playing&&b.dataset.view!=='motion'){stopPlayback(false);$('play').disabled=!result;$('play').textContent='▶ Resume';}setView(b.dataset.view);};
+for(const b of $('viewMode').querySelectorAll('button'))b.onclick=()=>{if(playing&&b.dataset.view!=='motion'){stopPlayback(false);$('progressLabel').textContent='Paused';$('play').disabled=!result;$('play').textContent='▶ Resume';}setView(b.dataset.view);};
 for(const id of ['width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance'])$(id).oninput=()=>{$('tolText').textContent=$('tolerance').value+' mm';syncSizes();invalidate();};
 $('analyze').onclick=analyze;$('applySimplify').onclick=analyze;
 $('resetSettings').onclick=()=>{
@@ -170,21 +172,21 @@ function update(){
 }
 function render(){
  preview.draw(shown,shownConfig,view,frameIndex,zoom);
- if(!shown||!shownConfig){$('canvasInfo').textContent='Upload artwork or load a sample';return;}
- const c=shownConfig;$('canvasInfo').textContent=fmt(c.width/FT)+' × '+fmt(c.height/FT)+' ft · '+(view==='motion'?'Estimated motion':view==='original'?'Original strokes':'Planned strokes')+' · '+c.gate+' mm gate';
+ if(!shown||!shownConfig){$('workspaceSize').textContent='—';$('canvasInfo').textContent='Upload artwork or load a sample';return;}
+ const c=shownConfig;$('workspaceSize').textContent=fmt(c.width/FT)+' × '+fmt(c.height/FT)+' ft';$('canvasInfo').textContent=fmt(c.width/FT)+' × '+fmt(c.height/FT)+' ft · '+(view==='motion'?'Estimated motion':view==='original'?'Original strokes':'Planned strokes')+' · '+c.gate+' mm gate';
 }
 $('play').onclick=()=>{
  if(!result||playing)return;if(playTime>=result.simulation.elapsed){playTime=0;frameIndex=0;}
  setView('motion');playing=true;const token=++playToken;last=performance.now();$('play').disabled=true;$('pause').disabled=false;
  requestAnimationFrame(now=>tick(now,token));
 };
-$('pause').onclick=()=>{stopPlayback(false);$('play').disabled=!result;$('play').textContent='▶ Resume';};
+$('pause').onclick=()=>{stopPlayback(false);$('progressLabel').textContent='Paused';$('play').disabled=!result;$('play').textContent='▶ Resume';};
 $('stop').onclick=()=>{stopPlayback();$('progressLabel').textContent='Ready';$('play').textContent='▶ Simulate';$('play').disabled=!result;render();};
 function tick(now,token){
  if(!playing||!result||token!==playToken)return;const p=result.simulation;
  playTime=Math.min(p.elapsed,playTime+Math.min(.2,Math.max(0,now-last)/1000)*Number($('rate').value));last=now;
  while(frameIndex+1<p.frames.length&&p.frames[frameIndex+1].t<=playTime)frameIndex++;
- $('progress').value=p.elapsed?playTime/p.elapsed*100:100;$('progressLabel').textContent=Math.round($('progress').value)+'%';render();
+ $('progress').value=p.elapsed?playTime/p.elapsed*100:100;$('progressPercent').textContent=Math.round($('progress').value)+'%';$('progressLabel').textContent='Simulating';render();
  if(playTime>=p.elapsed){stopPlayback(false);$('play').disabled=false;$('play').textContent='▶ Replay';$('progressLabel').textContent='Complete';}
  else requestAnimationFrame(t=>tick(t,token));
 }
@@ -202,4 +204,18 @@ async function boot(){
  try{const r=await fetch('./hardware.json',{signal:AbortSignal.timeout(4000)});if(r.ok){const h=await r.json(),g=h.geometry_mm;if(g){defaults.track=g.wheel_track??g.wheel_track_estimate??212;defaults.forward=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;defaults.left=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;}}}catch{}
  for(const k of ['track','forward','left'])$(k).value=defaults[k];setBusy(false);syncSizes();analyze();
 }
+function drawMotif(canvas,paths,color='#29362c',lineWidth=2.5){
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ const points=paths.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const scale=Math.min((w-14)/(maxX-minX),(h-14)/(maxY-minY)),ox=w/2-(minX+maxX)*scale/2,oy=h/2-(minY+maxY)*scale/2;
+ c.clearRect(0,0,w,h);c.strokeStyle=color;c.lineWidth=lineWidth;c.lineCap='round';c.lineJoin='round';
+ for(const path of paths){c.beginPath();c.moveTo(ox+path[0][0]*scale,oy+path[0][1]*scale);for(const [x,y] of path.slice(1))c.lineTo(ox+x*scale,oy+y*scale);c.stroke();}
+}
+for(const canvas of document.querySelectorAll('[data-motif]'))drawMotif(canvas,getPreset(canvas.dataset.motif).paths,canvas.classList.contains('ornament')?'#6b826f':'#29362c',canvas.classList.contains('ornament')?2:3);
+// A simple original lotus brand mark, independent from the drawable preset.
+const mark=$('brandMark'),m=mark.getContext('2d');
+m.strokeStyle='#30473b';m.lineWidth=3.6;m.lineCap='round';m.lineJoin='round';
+m.beginPath();m.moveTo(56,91);m.bezierCurveTo(26,68,37,40,56,16);m.bezierCurveTo(75,40,86,68,56,91);m.stroke();
+for(const side of [-1,1]){m.save();m.translate(56,91);m.scale(side,1);m.beginPath();m.moveTo(0,0);m.bezierCurveTo(30,-9,38,-30,30,-57);m.bezierCurveTo(12,-54,4,-42,0,-32);m.stroke();m.beginPath();m.moveTo(0,0);m.bezierCurveTo(25,6,44,-7,51,-23);m.bezierCurveTo(38,-29,28,-26,20,-20);m.stroke();m.restore();}
 syncConnection();boot();

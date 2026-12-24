@@ -4,14 +4,14 @@
 Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering & Technology (Autonomous)  
 Department of CSE (IoT) · Team Number: 12
 
-Live website: [Rangoli Studio](https://harshatk07.github.io/rangoli-robot/)
+Live website: [Rangoli Robot](https://harshatk07.github.io/rangoli-robot/)
 
 A final-year IoT project: a browser-based tool for designing, evaluating and eventually drawing rangoli with a differential-drive ESP32-S3 robot.
 
 **Development status:** simulation and diagnostic software prototype. Real robot motion is not enabled or validated.
 
-## Start the free Rangoli Studio
-The static website runs without an account, paid API, database, or backend. Uploaded designs are processed locally, not sent to a server. Once cached, the studio can work offline; the initial visit requires connectivity.
+## Start the free Rangoli Robot
+The static website runs without an account, paid API, database, or backend. Uploaded designs are processed locally, not sent to a server. Once cached, the site can work offline; the initial visit requires connectivity.
 
 From this repository, run:
 
@@ -23,7 +23,7 @@ Open http://localhost:8000 on the same computer. On a compatible browser, the Bl
 
 ## What works in the prototype
 
-The responsive engineering dashboard includes pattern presets, downloadable SVG/PNG practice artwork, drag-and-drop import, zoom, playback and visual spacing flags.
+The calm sage-and-ivory two-column dashboard includes clickable pattern presets, downloadable SVG/PNG practice artwork, drag-and-drop import, zoom, playback and visual spacing flags.
 
 - Import SVG outlines/paths, or black-and-white PNG/JPEG/WebP stroke drawings.
 - Trace raster strokes to centreline paths locally, with adjustable resolution and polarity.
@@ -49,7 +49,7 @@ For a diagnostic firmware **build only** after installing PlatformIO: `pio run -
 
 ## Repository structure
 
-- `docs/`: static Rangoli Studio, offline assets, shared hardware baseline.
+- `docs/`: static Rangoli Robot, offline assets, shared hardware baseline.
 - `firmware/v2/`: isolated diagnostic BLE firmware and testable motion math.
 - `tests/v2/`: software and native protocol/geometry tests.
 - `core/`, `static/`, `templates/`: legacy backend and website (preserved for reference).
