@@ -4,7 +4,7 @@
 Browser (SVG parser or raster decoder) → local Web Worker (centrelines, millimetre scaling, simplification, spacing analysis and simulation) → Canvas preview / JSON export. Optional Web Bluetooth sends a bounded diagnostic geometry payload to ESP32-S3 RAM. The protocol uses sequenced chunks, FNV-1a integrity checking, length limits and a timeout. Integrity checking is not authentication. Diagnostic mode deliberately has no actuator commands and never energizes the drive or servo outputs. There is no remote server or database.
 
 ## Design decisions
-The 2 ft minimum is a project requirement (609.6 mm). The 30 ft maximum, 8 MB input limit, sampling bounds, provisional stroke-width defaults and approximate two-order route comparison are software design choices, not robot specifications. The minimum-size calculation is a heuristic, not a certified feasibility decision. In particular, intentional intersections, curved/staggered details and raster artifacts may produce misleading flags; checks can be incomplete if complexity limits are reached. Simplification removes small paths and uses Ramer–Douglas–Peucker; it is not a symmetry-aware optimizer. SVG support covers common outline geometry and transforms, not all SVG rendering (text, masks, filters, clip paths and external resources are not reproduced); raster tracing assumes line-oriented designs, not automatic filled-region hatching or multi-colour layouts.
+The 2 ft minimum is a project requirement (609.6 mm). The 30 ft maximum, 8 MB input limit, sampling bounds, provisional stroke-width defaults and approximate two-order route comparison are software design choices, not robot specifications. The minimum-size calculation is a heuristic, not a certified feasibility decision. In particular, intentional intersections, curved/staggered details and raster artifacts may produce misleading flags; checks can be incomplete if complexity limits are reached. Simplification removes small paths and uses Ramer–Douglas–Peucker; it is not a symmetry-aware optimizer. SVG support covers common outline geometry and transforms, not all SVG rendering (text, masks, filters, clip paths and external resources are not reproduced); raster tracing assumes line-oriented designs, not automatic filled-region hatching or multi-colour layouts. Tiny junction artifacts (up to approximately three source pixels across) may be merged or removed when attached to a junction, and the preview reports this; isolated short strokes are preserved.
 
 The simulator treats the nozzle as offset from the differential-drive axle, draws straight segments and repositions with the gate simulated closed. It estimates wheel/caster footprint contacts rather than guaranteeing powder preservation. Smooth curvature tracking, exact gate response, collision-free routing and real closed-loop hardware execution remain unimplemented. Simulated time is an estimate. Coordinate and gate geometry are provisional. A nominal gate aperture is not a deposited powder width.
 
@@ -23,7 +23,7 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 
 | Check | Status |
 | --- | --- |
-| Node geometry and protocol unit suite | 16 tests passed locally |
+| Node geometry and protocol unit suite | 25 tests passed locally (geometry, presets, downloadable PNG/SVG fixtures, offline asset inventory and BLE concurrency) |
 | Portable native C++ protocol and motion-model unit test | Passed (strict warnings) |
 | Browser UI, upload/Canvas, offline and BLE Web APIs | Not run end to end; local browser binary was unavailable |
 | ESP32-S3 PlatformIO firmware compilation | Pending; cross-toolchain unavailable locally |
@@ -31,7 +31,7 @@ A qualified supervisor should verify all physical wiring, safety of the power sy
 | Autonomous drawing, measured accuracy, safety and calibration | Pending physical hardware and control integration |
 | Legacy Python/FastAPI pipeline tests | Not run; OpenCV unavailable |
 
-The software test suite does not validate the physical robot. A review demonstration can use the simulator independently of the robot. The BLE connection can only be demonstrated against successfully built and validated diagnostic firmware on compatible hardware.
+The original lotus PNG fixture initially produced 53 fragmented strokes and an excessively large size recommendation; junction cleanup reduced it to 11 strokes with estimated spacing passing at 2 × 2 ft. Both the actual PNG fixture and corresponding SVG path data are regression tested. The software test suite does not validate the physical robot. A review demonstration can use the simulator independently of the robot. The BLE connection can only be demonstrated against successfully built and validated diagnostic firmware on compatible hardware.
 
 ## Recommended completion order
 1. Publish static studio over HTTPS and verify browser workflows on intended phones and laptops, including offline cache.

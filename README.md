@@ -17,6 +17,8 @@ Open http://localhost:8000 on the same computer. On a compatible browser, the Bl
 
 ## What works in the prototype
 
+The responsive engineering dashboard includes pattern presets, downloadable SVG/PNG practice artwork, drag-and-drop import, zoom, playback and visual spacing flags.
+
 - Import SVG outlines/paths, or black-and-white PNG/JPEG/WebP stroke drawings.
 - Trace raster strokes to centreline paths locally, with adjustable resolution and polarity.
 - Fit the design within an adjustable 2–30 ft area, preserving aspect ratio.
@@ -32,7 +34,7 @@ See [design limits, hardware status and verification](RANGOLI_V2.md) and [hardwa
 ## Tests
 
 ```sh
-node --test tests/v2/geometry.test.mjs
+node --test tests/v2/*.test.mjs
 g++ -std=c++20 -Wall -Wextra -Werror -Ifirmware/v2/include tests/v2/firmware_test.cpp -o /tmp/rangoli-v2-test
 /tmp/rangoli-v2-test
 ```

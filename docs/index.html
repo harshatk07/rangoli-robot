@@ -1,38 +1,121 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#172b29"><meta name="description" content="Plan and simulate custom rangoli patterns for the RANGOLI robot.">
-<title>Rangoli Studio</title>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./studio/studio.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172b29">
+<meta name="description" content="Design, evaluate and simulate rangoli patterns for the RANGOLI robot.">
+<title>Rangoli Studio — Design workspace</title>
+<link rel="icon" href="./studio/icon-192.png">
+<link rel="apple-touch-icon" href="./studio/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./studio/studio.css">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="./"><span class="mark" aria-hidden="true">✳</span><span>rangoli<span class="brandsub">studio</span></span></a><div class="top-actions"><span class="pill" id="onlineState">Offline capable</span><button class="secondary" id="connect">Connect robot</button></div></header>
-<main class="layout">
- <aside class="panel inspector">
-  <h2>Design</h2>
-  <label class="upload" for="file"><span class="upload-icon" aria-hidden="true">↑</span><strong>Upload a pattern</strong><small>SVG or black-and-white PNG, JPEG, WebP</small><span id="fileName">Choose file</span></label><input type="file" id="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" hidden>
-  <button id="sample" class="secondary full">Use sample rangoli</button>
-  <div class="section"><h3>Drawing area</h3><div class="fields"><label>Width (ft)<input id="width" type="number" value="2" min="2" max="30" step=".1"></label><label>Height (ft)<input id="height" type="number" value="2" min="2" max="30" step=".1"></label></div><p class="hint">Minimum 2 × 2 ft. Design proportions are preserved.</p></div>
-  <div class="section"><h3>Powder gate</h3><div class="choices" id="gate" role="group" aria-label="Powder outlet size"><button data-gate="3" aria-pressed="false">3 mm</button><button data-gate="4" aria-pressed="true">4 mm</button><button data-gate="5" aria-pressed="false">5 mm</button></div><label>Drawing speed (mm/s)<input id="speed" type="number" value="35" min="5" max="100" step="1"></label><small class="hint">Simulation settings only.</small></div>
-  <details class="section"><summary>Calibration & import</summary><label>Estimated deposited line (mm)<input id="lineWidth" type="number" value="5" min=".5" max="30" step=".1"></label><label>Estimated positional error (mm)<input id="error" type="number" value="1.5" min="0" max="30" step=".1"></label><label>Minimum feature (mm)<input id="feature" type="number" value="8" min="1" max="100"></label><label>Wheel track (mm)<input id="track" type="number" value="212" min="80" max="400"></label><label>Nozzle forward offset (mm)<input id="forward" type="number" value="-48" min="-150" max="150"></label><label>Nozzle lateral offset (mm)<input id="left" type="number" value="8" min="-100" max="100"></label><label>Raster foreground<select id="polarity"><option value="auto">Auto (border)</option><option value="dark">Dark lines</option><option value="light">Light lines</option></select></label><label>Raster resolution<select id="resolution"><option value="384">Lite · 384 px</option><option value="640" selected>Balanced · 640 px</option><option value="768">High · 768 px</option></select></label><p class="hint">Values are editable simulation estimates, not measured calibration.</p></details>
-  <button id="analyze" class="primary full">Analyze design</button>
- </aside>
- <section class="workspace">
-  <div class="workspace-head"><div><p class="eyebrow">DRAWING WORKSPACE</p><h1>Pattern preview</h1></div><span class="pill demo">Simulation</span></div>
-  <div class="canvas-box"><canvas id="canvas" aria-label="Drawing area, selected rangoli and robot movement preview"></canvas><div id="canvasInfo" class="canvas-info">Preparing preview…</div></div>
-  <div class="toolbar"><div class="choices" id="viewMode" role="group" aria-label="Preview mode"><button data-view="selected" aria-pressed="true">Planned</button><button data-view="original" aria-pressed="false">Original</button><button data-view="motion" aria-pressed="false">Robot</button></div><div class="controls"><button id="play" class="primary" disabled>▶ Simulate</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Reset</button></div></div>
-  <div class="progress"><span id="progressLabel">Not started</span><progress id="progress" value="0" max="100"></progress><label>Playback<select id="rate"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></label></div>
-  <div class="metrics"><article><span>Drawing length</span><strong id="mDraw">—</strong></article><article><span>Dry travel</span><strong id="mTravel">—</strong></article><article><span>Simulated time</span><strong id="mTime">—</strong></article><article><span>Smudge contacts</span><strong id="mRisk">—</strong></article></div>
-  <section class="panel connection"><div><h3>Robot connection</h3><p id="connectionStatus">Not connected. Simulation is available without hardware.</p></div><div class="controls"><button id="transfer" class="secondary" disabled>Send test plan</button><button id="stopRobot" class="secondary" disabled>Send stop</button></div><p class="hint">BLE diagnostic connection and temporary geometry transfer. Motor outputs and physical drawing are locked.</p></section>
- </section>
- <aside class="panel analysis">
-  <h2>Feasibility</h2><div id="verdict" class="verdict pending" role="status">Waiting for analysis</div>
-  <dl><dt>Recommended minimum</dt><dd id="recommendation">—</dd><dt>Required stroke gap</dt><dd id="gap">—</dd><dt>Features flagged</dt><dd id="issues">—</dd><dt>Estimated operating footprint</dt><dd id="operating">—</dd></dl>
-  <button id="resize" class="secondary full" disabled>Apply recommended size</button>
-  <div class="section"><h3>Smart simplification</h3><label class="check"><input type="checkbox" id="simplify"> Simplify small details</label><label>Geometry tolerance (mm)<input id="tolerance" type="range" min=".2" max="5" value="1" step=".2"><span id="tolText">1 mm</span></label><p id="simplificationInfo" class="hint">Original is preserved. Simplification is optional.</p><button id="applySimplify" class="secondary full">Update preview</button></div>
-  <div class="section"><h3>Review before drawing</h3><ul id="warnings" class="warnings"><li>Physical calibration is pending.</li></ul><button id="export" class="secondary full" disabled>Export simulation plan</button></div>
- </aside>
-</main><footer>RANGOLI · Local image processing · No paid backend required <span>Hardware validation pending</span></footer>
+<a class="skip" href="#workspace">Skip to workspace</a>
+<header class="topbar">
+  <div class="top-inner">
+    <a class="brand" href="./" aria-label="Rangoli Studio home"><img src="./studio/icon-192.png" width="40" height="40" alt=""><span>RANGOLI <span>Studio</span></span></a>
+    <nav class="navigation" aria-label="Workspace navigation">
+      <a href="#design" class="nav-item">Design</a>
+      <a href="#workspace" class="nav-item">Simulation</a>
+      <a href="#feasibility" class="nav-item">Analysis</a>
+    </nav>
+    <div class="top-actions">
+      <span class="connectivity"><i></i><span id="onlineState">Local processing</span></span>
+      <button class="connect-btn" id="connect"><span aria-hidden="true">⌁</span> Connect robot</button>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  <div class="page-head">
+    <div><h1>Design workspace</h1><p>Create a pattern, check its feasibility and preview the robot's drawing path.</p></div>
+    <div class="mode-chip"><span class="mode-dot"></span><div><strong>Simulation mode</strong><small>Physical motion locked</small></div></div>
+  </div>
+  <div class="layout">
+    <aside class="panel inspector" id="design">
+      <div class="panel-head"><div><h2>Design settings</h2><p>Pattern &amp; drawing area</p></div><button class="text-button" id="resetSettings" title="Restore default simulation settings">Reset</button></div>
+      <div class="panel-body">
+        <h3>Import artwork</h3>
+        <div id="dropzone" class="upload">
+          <input type="file" id="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" aria-label="Upload a pattern">
+          <span class="upload-icon" aria-hidden="true">↥</span>
+          <strong>Drop your pattern here</strong><small>SVG, PNG, JPEG or WebP · 8 MB max</small>
+          <span class="browse-label">Browse files</span>
+        </div>
+        <div class="file-info"><span class="file-dot"></span><span id="fileName">Lotus rosette</span><span id="fileType" class="file-type">Sample</span></div>
+        <div class="sample-row"><label class="sr-only" for="preset">Sample pattern</label><select id="preset"><option value="flower">Lotus rosette</option><option value="kolam">Diamond kolam</option><option value="mandala">Geometric mandala</option></select><button id="sample" class="secondary">Load</button></div>
+        <div class="sample-download"><span>Download test pattern</span><a href="./samples/lotus.svg" download>SVG</a><a href="./samples/lotus.png" download>PNG</a></div>
+        <div class="section"><h3>Drawing area</h3>
+          <div class="fields"><label>Width <span class="unit">ft</span><input id="width" type="number" value="2" min="2" max="30" step=".1"></label><label>Height <span class="unit">ft</span><input id="height" type="number" value="2" min="2" max="30" step=".1"></label></div>
+          <div class="quick-sizes" role="group" aria-label="Preset drawing area"><button data-size="2" aria-pressed="true">2 × 2</button><button data-size="3" aria-pressed="false">3 × 3</button><button data-size="4" aria-pressed="false">4 × 4</button></div>
+          <p class="hint">Minimum 2 × 2 ft. Original proportions are preserved.</p>
+        </div>
+        <div class="section"><h3>Powder gate</h3><div class="choices gate-options" id="gate" role="group" aria-label="Powder outlet size">
+          <button data-gate="3" aria-pressed="false"><i style="--hole:8px"></i>3 mm</button>
+          <button data-gate="4" aria-pressed="true"><i style="--hole:12px"></i>4 mm</button>
+          <button data-gate="5" aria-pressed="false"><i style="--hole:16px"></i>5 mm</button>
+        </div>
+        <label class="speed-label">Drawing speed <span class="unit">mm/s</span><input id="speed" type="number" value="35" min="5" max="100" step="1"></label>
+        <small class="hint">Simulation settings only.</small></div>
+        <details class="section calibration"><summary>Calibration &amp; import settings</summary>
+          <label>Deposited line <span class="unit">mm</span><input id="lineWidth" type="number" value="5" min=".5" max="30" step=".1"></label>
+          <label>Position error <span class="unit">mm</span><input id="error" type="number" value="1.5" min="0" max="30" step=".1"></label>
+          <label>Minimum feature <span class="unit">mm</span><input id="feature" type="number" value="8" min="1" max="100"></label>
+          <label>Wheel track <span class="unit">mm</span><input id="track" type="number" value="212" min="80" max="400"></label>
+          <label>Nozzle forward offset <span class="unit">mm</span><input id="forward" type="number" value="-48" min="-150" max="150"></label>
+          <label>Nozzle lateral offset <span class="unit">mm</span><input id="left" type="number" value="8" min="-100" max="100"></label>
+          <label>Raster foreground<select id="polarity"><option value="auto">Auto (border)</option><option value="dark">Dark lines</option><option value="light">Light lines</option></select></label>
+          <label>Raster resolution<select id="resolution"><option value="384">Lite · 384 px</option><option value="640" selected>Balanced · 640 px</option><option value="768">High · 768 px</option></select></label>
+          <p class="hint">Values are editable simulation estimates until measured on the robot.</p>
+        </details>
+        <button id="analyze" class="primary full analyze-button">Analyze design <span aria-hidden="true">→</span></button>
+      </div>
+    </aside>
+    <section class="workspace" id="workspace" aria-label="Simulation workspace">
+      <section class="panel preview-panel">
+        <div class="preview-head"><div><h2>Pattern preview</h2><p id="previewSource">Lotus rosette</p></div><div class="choices view-tabs" id="viewMode" role="group" aria-label="Preview mode"><button data-view="selected" aria-pressed="true">Planned</button><button data-view="original" aria-pressed="false">Original</button><button data-view="motion" aria-pressed="false">Robot</button></div></div>
+        <div class="canvas-box" id="canvasBox">
+          <div class="canvas-toolbar"><span class="canvas-label"><span class="live-dot"></span><span id="canvasState">Preparing preview</span></span><div class="zoom"><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom" title="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button></div></div>
+          <canvas id="canvas" aria-label="Drawing area, selected rangoli and robot movement preview"></canvas>
+          <div class="canvas-empty" id="canvasEmpty" hidden><span class="spinner" aria-hidden="true"></span><strong id="canvasMessage">Preparing workspace…</strong><small id="canvasSub">Processing locally on your device</small></div>
+          <div id="canvasInfo" class="canvas-info">Preparing preview…</div>
+          <div class="axis" aria-hidden="true"><span>Y</span><span>↳ X</span></div>
+        </div>
+        <div class="legend"><span><i class="legend-draw"></i>Design path</span><span><i class="legend-travel"></i>Dry travel (robot view)</span><span><i class="legend-flag"></i>Spacing concern</span></div>
+        <div class="playback">
+          <div class="controls"><button id="play" class="primary" disabled>▶ Simulate</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Reset</button></div>
+          <div class="play-rate"><label for="rate">Speed</label><select id="rate"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></div>
+          <div class="progress"><progress id="progress" value="0" max="100" aria-label="Simulation progress"></progress><span id="progressLabel">Not started</span></div>
+        </div>
+      </section>
+      <div class="metrics" aria-label="Estimated simulation metrics">
+        <article class="metric"><div class="metric-icon" aria-hidden="true">↗</div><span>Drawing length</span><strong id="mDraw">—</strong></article>
+        <article class="metric"><div class="metric-icon" aria-hidden="true">⇄</div><span>Dry travel</span><strong id="mTravel">—</strong></article>
+        <article class="metric"><div class="metric-icon" aria-hidden="true">◷</div><span>Simulated time</span><strong id="mTime">—</strong></article>
+        <article class="metric"><div class="metric-icon warn-icon" aria-hidden="true">!</div><span>Smudge contacts</span><strong id="mRisk">—</strong></article>
+      </div>
+      <section class="panel connection" aria-label="Robot connection">
+        <div class="device-avatar" aria-hidden="true"><span>⌁</span></div>
+        <div class="device-body"><h2>Robot connection <span class="device-status" id="deviceStatus">Disconnected</span></h2><p id="connectionStatus" role="status">Not connected. You can simulate without hardware.</p><small>ESP32-S3 · BLE diagnostic mode · Physical motion locked</small></div>
+        <div class="controls"><button id="transfer" class="secondary" disabled>Send test plan</button><button id="stopRobot" class="secondary" disabled>Clear robot buffer</button></div>
+      </section>
+    </section>
+    <aside class="panel analysis" id="feasibility">
+      <div class="panel-head"><div><h2>Feasibility</h2><p>Estimated drawing assessment</p></div></div>
+      <div class="panel-body">
+        <div id="verdict" class="verdict pending" role="status">Waiting for analysis</div>
+        <div class="recommend"><span>Recommended size</span><strong id="recommendation">—</strong><button id="resize" class="secondary full" disabled>Apply recommended size</button></div>
+        <dl class="stats"><div><dt>Required stroke gap</dt><dd id="gap">—</dd></div><div><dt>Flagged samples</dt><dd id="issues">—</dd></div><div><dt>Operating footprint</dt><dd id="operating">—</dd></div><div><dt>Drawing strokes</dt><dd id="strokeCount">—</dd></div></dl>
+        <div class="section simplification"><h3>Smart simplification</h3><label class="check"><span><strong>Simplify details</strong><small>Reduce complex strokes</small></span><input type="checkbox" id="simplify" role="switch"></label><label class="tolerance-label" for="tolerance">Geometry tolerance <strong id="tolText">1 mm</strong></label><input aria-label="Geometry tolerance in millimetres" id="tolerance" type="range" min=".2" max="5" value="1" step=".2"><p id="simplificationInfo" class="hint">Original is preserved. Simplification is optional.</p><button id="applySimplify" class="secondary full">Update preview</button></div>
+        <details class="section review"><summary>Review notes</summary><ul id="warnings" class="warnings"><li>Physical calibration is pending.</li></ul></details>
+        <button id="export" class="primary full export-button" disabled><span aria-hidden="true">↓</span> Export simulation plan</button>
+        <p class="hint export-note">JSON export, not executable robot commands.</p>
+      </div>
+    </aside>
+  </div>
+  <footer><span>Rangoli Studio · Final year IoT project</span><span>Local processing · No paid backend · Hardware validation pending</span></footer>
+</main>
 <script type="module" src="./studio/main.mjs"></script>
-</body></html>
+</body>
+</html>

@@ -1,5 +1,14 @@
-const CACHE='rangoli-studio-v2-1';
-const ASSETS=['./','./index.html','./hardware.json','./manifest.webmanifest','./studio/studio.css','./studio/main.mjs','./studio/geometry.mjs','./studio/svg.mjs','./studio/raster.mjs','./studio/worker.mjs','./studio/ble.mjs','./studio/protocol.mjs','./studio/icon-192.png','./studio/icon-512.png'];
+const CACHE='rangoli-studio-v2-2';
+const ASSETS=['./','./index.html','./hardware.json','./manifest.webmanifest','./studio/studio.css','./studio/main.mjs','./studio/geometry.mjs','./studio/svg.mjs','./studio/raster.mjs','./studio/worker.mjs','./studio/ble.mjs','./studio/protocol.mjs','./studio/presets.mjs','./studio/preview.mjs','./samples/lotus.svg','./samples/lotus.png','./studio/icon-192.png','./studio/icon-512.png'];
+const urls=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('rangoli-studio-v2-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{if(event.request.method!=='GET'||new URL(event.request.url).origin!==location.origin)return;event.respondWith(fetch(event.request).then(r=>{if(r.ok&&ASSETS.some(p=>new URL(p,self.registration.scope).href===event.request.url)){const clone=r.clone();caches.open(CACHE).then(c=>c.put(event.request,clone));}return r;}).catch(()=>caches.match(event.request).then(r=>r||(event.request.mode==='navigate'?caches.match(new URL('./index.html',self.registration.scope).href):Response.error()))));});
+self.addEventListener('fetch',event=>{
+ const request=event.request;if(request.method!=='GET'||new URL(request.url).origin!==location.origin)return;
+ // Only handle this app's own resources. Avoid returning the simulator for unrelated paths.
+ if(!urls.has(request.url))return;
+ event.respondWith((async()=>{const cache=await caches.open(CACHE);
+  try{const response=await fetch(request);if(response.ok){try{await cache.put(request,response.clone());}catch{}}return response;}
+  catch{return await cache.match(request)||Response.error();}
+ })());
+});

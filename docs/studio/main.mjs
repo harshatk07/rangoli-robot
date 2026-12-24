@@ -1,60 +1,173 @@
-import {FT,sampleFlower,nozzleAt} from './geometry.mjs';
+import {FT} from './geometry.mjs';
 import {readSVG} from './svg.mjs';
 import {RobotConnection} from './ble.mjs';
+import {getPreset} from './presets.mjs';
+import {Preview} from './preview.mjs';
 const $=id=>document.getElementById(id);
-const ctx=$('canvas').getContext('2d');let input={paths:sampleFlower(),source:'Sample floral design',warnings:[]},result=null,gate=4,view='selected',worker=null,serial=0,playing=false,playTime=0,last=0,frameIndex=0,config=null,loadedRaster=null;
-const connection=new RobotConnection((s,on)=>{$('connectionStatus').textContent=s;$('connect').textContent=on?'Disconnect':'Connect robot';$('stopRobot').disabled=!on;$('transfer').disabled=!on||!result;});
-$('connect').onclick=async()=>{if(connection.device?.gatt?.connected){connection.disconnect();return;}try{await connection.connect();}catch(e){$('connectionStatus').textContent=e.message;}};
-$('stopRobot').onclick=async()=>{try{await connection.stop();}catch(e){$('connectionStatus').textContent=e.message;}};
-$('transfer').onclick=async()=>{if(!result)return;$('transfer').disabled=true;try{await connection.transfer(result.paths,p=>{$('connectionStatus').textContent='Transferring diagnostic data: '+p+'%';});}catch(e){$('connectionStatus').textContent=e.message;}finally{$('transfer').disabled=!connection.control||!result;}};
-function ask(type,payload){if(worker)worker.terminate();worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});const id=++serial,active=worker;return new Promise((resolve,reject)=>{active.onmessage=({data})=>{if(data.id!==id)return;active.terminate();if(worker===active)worker=null;data.error?reject(Error(data.error)):resolve(data.result);};active.onerror=e=>{active.terminate();if(worker===active)worker=null;reject(Error(e.message||'Worker failed'));};active.postMessage({id,type,...payload});});}
-const n=id=>{const val=$(id).valueAsNumber;if(!Number.isFinite(val)||!$(id).checkValidity())throw Error('Check the value for '+id);return val;};
+const preview=new Preview($('canvas'));
+let input=getPreset('flower'),result=null,shown=null,shownConfig=null,gate=4,view='selected',zoom=1,worker=null,serial=0;
+let playing=false,playToken=0,playTime=0,last=0,frameIndex=0,config=null,loadedRaster=null,busy=false,connecting=false,transferring=false,clearing=false;
+const defaults={width:2,height:2,speed:35,lineWidth:5,error:1.5,feature:8,track:212,forward:-48,left:8,tolerance:1,polarity:'auto',resolution:'640'};
+const controls=['analyze','applySimplify','sample','preset','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution','resetSettings'];
+function syncConnection(){
+ const on=Boolean(connection.control);$('connect').disabled=connecting||clearing;
+ $('connect').textContent=connecting?'Connecting…':on?'Disconnect':'Connect robot';
+ $('deviceStatus').textContent=on?'Connected':'Disconnected';$('deviceStatus').classList.toggle('connected',on);
+ $('stopRobot').disabled=!on||clearing;$('transfer').disabled=!on||!result||transferring||clearing||busy;
+}
+const connection=new RobotConnection((s,on)=>{$('connectionStatus').textContent=s;syncConnection();});
+$('connect').onclick=async()=>{
+ if(connection.device?.gatt?.connected){connection.disconnect();return;}
+ if(connecting)return;connecting=true;syncConnection();$('connectionStatus').textContent='Choose your robot in the Bluetooth dialog.';
+ try{await connection.connect();}catch(e){$('connectionStatus').textContent=e.name==='NotFoundError'?'No robot selected. You can keep using simulation.':e.message;}
+ finally{connecting=false;syncConnection();}
+};
+$('stopRobot').onclick=async()=>{
+ if(clearing)return;clearing=true;syncConnection();$('connectionStatus').textContent='Clearing diagnostic buffer…';
+ try{await connection.stop();}catch(e){$('connectionStatus').textContent=e.message;}finally{clearing=false;syncConnection();}
+};
+$('transfer').onclick=async()=>{
+ if(!result||transferring||clearing)return;
+ transferring=true;syncConnection();try{await connection.transfer(result.paths,p=>{$('connectionStatus').textContent='Transferring diagnostic data: '+p+'%';});}
+ catch(e){if(!clearing)$('connectionStatus').textContent=e.message;}
+ finally{transferring=false;syncConnection();}
+};
+function ask(type,payload){
+ if(worker)throw Error('Processing is already running.');
+ const active=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'}),id=++serial;worker=active;
+ return new Promise((resolve,reject)=>{
+  let finished=false;const timeout=setTimeout(()=>finish(Error('Processing took too long. Try a simpler design or lower raster resolution.')),30000);
+  function finish(error,value){if(finished)return;finished=true;clearTimeout(timeout);active.terminate();if(worker===active)worker=null;error?reject(error):resolve(value);}
+  active.onmessage=({data})=>{if(data.id===id)finish(data.error?Error(data.error):null,data.result);};active.onerror=e=>finish(Error(e.message||'Worker unavailable'));
+  active.onmessageerror=()=>finish(Error('Processing result could not be read.'));try{active.postMessage({id,type,...payload});}catch(e){finish(e);}
+ });
+}
+const fieldNames={width:'drawing width',height:'drawing height',speed:'drawing speed',lineWidth:'deposited line width',error:'position error',feature:'minimum feature size',track:'wheel track',forward:'nozzle forward offset',left:'nozzle lateral offset',tolerance:'geometry tolerance'};
+const n=id=>{const a=$(id),v=a.valueAsNumber;if(!Number.isFinite(v)||!a.checkValidity()){if(a.closest('details'))a.closest('details').open=true;a.reportValidity();throw Error('Check the '+fieldNames[id]+'.');}return v;};
 function readSettings(){return {width:n('width')*FT,height:n('height')*FT,speed:n('speed'),calibration:{lineWidth:n('lineWidth'),error:n('error'),minFeature:n('feature')},geometry:{track:n('track'),forward:n('forward'),left:n('left')},simplify:$('simplify').checked,tolerance:n('tolerance'),gate};}
-function setBusy(on){for(const id of ['analyze','applySimplify','sample','file','width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance','polarity','resolution'])$(id).disabled=on;for(const b of $('gate').querySelectorAll('button'))b.disabled=on;}
-function invalidate(){playing=false;result=null;playTime=0;frameIndex=0;for(const id of ['play','pause','stop','resize','export','transfer'])$(id).disabled=true;$('progress').value=0;$('play').textContent='▶ Simulate';$('progressLabel').textContent='Needs analysis';$('verdict').className='verdict pending';$('verdict').textContent='Run analysis to update the plan.';for(const id of ['recommendation','gap','issues','operating','mDraw','mTravel','mTime','mRisk'])$(id).textContent='—';render();}
-async function analyze(){invalidate();setBusy(true);$('verdict').textContent='Analyzing geometry and movement…';try{config=readSettings();result=await ask('analyze',{paths:input.paths,...config});update();render();}catch(e){$('verdict').className='verdict warn';$('verdict').textContent=e.message;}finally{setBusy(false);}}
-async function raster(file){const bitmap=await createImageBitmap(file);try{const lim=Number($('resolution').value),scale=Math.min(1,lim/Math.max(bitmap.width,bitmap.height)),w=Math.max(3,Math.round(bitmap.width*scale)),h=Math.max(3,Math.round(bitmap.height*scale));const cn=document.createElement('canvas');cn.width=w;cn.height=h;const c=cn.getContext('2d');c.drawImage(bitmap,0,0,w,h);return await ask('raster',{pixels:c.getImageData(0,0,w,h).data,width:w,height:h,options:{polarity:$('polarity').value}});}finally{bitmap.close();}}
-$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;invalidate();setBusy(true);$('verdict').textContent='Reading pattern…';try{if(f.size>8*1024*1024)throw Error('File exceeds the 8 MB limit.');const svg=f.name.toLowerCase().endsWith('.svg');if(svg){input=readSVG(await f.text());loadedRaster=null;}else if(/\.(png|jpe?g|webp)$/i.test(f.name)){input=await raster(f);loadedRaster=f;}else throw Error('Choose SVG, PNG, JPEG or WebP.');$('fileName').textContent=f.name;}catch(e){$('verdict').className='verdict warn';$('verdict').textContent=e.message;setBusy(false);$('fileName').textContent='Import failed; previous design retained';return;}setBusy(false);await analyze();};
-$('sample').onclick=()=>{input={paths:sampleFlower(),source:'Sample floral design',warnings:[]};loadedRaster=null;$('fileName').textContent='Sample floral design';$('file').value='';analyze();};
-for(const id of ['polarity','resolution'])$(id).onchange=async()=>{if(!loadedRaster)return;invalidate();setBusy(true);try{input=await raster(loadedRaster);setBusy(false);await analyze();}catch(e){setBusy(false);$('verdict').textContent=e.message;}};
-for(const b of $('gate').querySelectorAll('button'))b.onclick=()=>{gate=Number(b.dataset.gate);for(const q of $('gate').querySelectorAll('button'))q.setAttribute('aria-pressed',q===b);$('lineWidth').value=gate+1;invalidate();};
-for(const b of $('viewMode').querySelectorAll('button'))b.onclick=()=>{view=b.dataset.view;for(const q of $('viewMode').querySelectorAll('button'))q.setAttribute('aria-pressed',q===b);render();};
-for(const id of ['width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance'])$(id).oninput=()=>{$('tolText').textContent=$('tolerance').value+' mm';invalidate();};
-$('analyze').onclick=analyze;$('applySimplify').onclick=analyze;
-function recommend(){const s=result?.analysis.requiredScale;if(!Number.isFinite(s))return null;return [Math.ceil(config.width/FT*s*10)/10,Math.ceil(config.height/FT*s*10)/10];}
-$('resize').onclick=()=>{const rec=recommend();if(rec){$('width').value=rec[0];$('height').value=rec[1];analyze();}};
-const fmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:1});
-function update(){const a=result.analysis,p=result.simulation,rec=recommend();
- $('verdict').className='verdict '+(a.status==='pass'?'pass':'warn');$('verdict').textContent=a.incomplete?'Analysis incomplete — simplify and recheck.':a.status==='resize'?'Details may be too close at this size. Resize or simplify.':'Estimated stroke spacing passes. Physical feasibility is not verified.';
- $('recommendation').textContent=rec?rec.map(x=>x.toFixed(1)).join(' × ')+' ft'+(a.incomplete?' (partial)':''):'Unknown';
- $('gap').textContent=fmt(a.gap)+' mm';$('issues').textContent=(a.issues.length>=150?'150+':a.issues.length)+' flagged samples';
- const b=p.operatingBounds;$('operating').textContent=fmt((b.maxX-b.minX)/FT)+' × '+fmt((b.maxY-b.minY)/FT)+' ft';
- $('mDraw').textContent=fmt(p.drawLength/1000)+' m';$('mTravel').textContent=fmt(p.travelLength/1000)+' m';$('mTime').textContent=Math.floor(Math.round(p.elapsed)/60)+'m '+Math.round(p.elapsed)%60+'s';$('mRisk').textContent=String(p.crossings);
- $('resize').disabled=!rec||a.requiredScale<=1||a.incomplete||rec.some(x=>x>30);
- const s=result.simplification;$('simplificationInfo').textContent=s? s.removed+' removed stroke(s), '+s.pointsBefore+' → '+s.pointsAfter+' points. Retained vertex deviation: '+fmt(s.maxDeviation)+' mm. Review both previews.':'Original preserved; no simplification applied.';
- const notes=[...input.warnings,'All geometry and line-width values are provisional until physical calibration.','The clearance check is heuristic; intentional joins, crossing lines and tightly curved details need manual review.',p.risky?'Potential powder contact along the simulated wheel/caster paths. Inspect the robot preview; no collision-free route is guaranteed.':'No contact detected by the approximate simulator; this is not a physical guarantee.','Simulation compares two stroke orders to reduce predicted powder contact and uses stop–turn–reposition at segment transitions. Actual curve tracking and gate timing are not implemented.',...(rec?.some(x=>x>30)?['Estimated size exceeds the 30 ft UI limit. Simplify or choose another pattern.']:[])];
- $('warnings').replaceChildren(...notes.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));$('play').disabled=false;$('stop').disabled=false;$('export').disabled=false;$('transfer').disabled=!connection.control;$('progressLabel').textContent='Ready to simulate';}
-function render(){const c=$('canvas'),rect=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);if(!rect.width||!rect.height)return;if(c.width!==Math.round(rect.width*dpr)||c.height!==Math.round(rect.height*dpr)){c.width=Math.round(rect.width*dpr);c.height=Math.round(rect.height*dpr);}
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,rect.width,rect.height);if(!result||!config){$('canvasInfo').textContent='Upload or analyze a design';return;}
- const p=result.simulation,b=view==='motion'?p.operatingBounds:{minX:0,minY:0,maxX:config.width,maxY:config.height};const ext={minX:Math.min(0,b.minX),minY:Math.min(0,b.minY),maxX:Math.max(config.width,b.maxX),maxY:Math.max(config.height,b.maxY)},scale=Math.min((rect.width-40)/(ext.maxX-ext.minX),(rect.height-52)/(ext.maxY-ext.minY));const ox=(rect.width-(ext.maxX-ext.minX)*scale)/2-ext.minX*scale,oy=(rect.height-(ext.maxY-ext.minY)*scale)/2-ext.minY*scale;
- ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,config.width,config.height);ctx.strokeStyle='#dce6dc';ctx.lineWidth=.7/scale;
- const gridStep=Math.max(25,Math.ceil(Math.max(config.width,config.height)/25/25)*25);ctx.beginPath();for(let x=0;x<=config.width;x+=gridStep){ctx.moveTo(x,0);ctx.lineTo(x,config.height);}for(let y=0;y<=config.height;y+=gridStep){ctx.moveTo(0,y);ctx.lineTo(config.width,y);}ctx.stroke();ctx.strokeStyle='#9bb8a8';ctx.lineWidth=1/scale;ctx.strokeRect(0,0,config.width,config.height);
- function stroke(path,color,w){if(path.length<2)return;ctx.beginPath();ctx.moveTo(...path[0]);for(const v of path.slice(1))ctx.lineTo(...v);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
- const paths=view==='original'?result.originalPaths:result.paths;for(const path of paths)stroke(path,view==='motion'?'#bfcac1':'#176c5b',config.calibration.lineWidth);
- if(view!=='original')for(const item of result.analysis.issues){ctx.fillStyle='#d18844';ctx.beginPath();ctx.arc(...item.point,Math.max(3,2/scale),0,Math.PI*2);ctx.fill();}
- if(view==='motion'){
-  const frames=p.frames;let dry=null,wet=null;
-  for(let i=1;i<frames.length;i++){const f=frames[i];if(!f.draw){if(!dry)dry=[];dry.push([frames[i-1].x,frames[i-1].y],[f.x,f.y]);}else if(dry){stroke(dry,'#94a89f',1/scale);dry=null;}}
-  if(dry)stroke(dry,'#94a89f',1/scale);
-  let drawn=[];for(let i=1;i<=frameIndex&&i<frames.length;i++){const f=frames[i];if(f.draw){if(!drawn.length)drawn.push(frames[i-1].nozzle);drawn.push(f.nozzle);}else if(drawn.length){stroke(drawn,'#10614e',config.calibration.lineWidth);drawn=[];}}if(drawn.length)stroke(drawn,'#10614e',config.calibration.lineWidth);
-  const f=frames[Math.min(frameIndex,frames.length-1)];if(f){ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.a);ctx.fillStyle='#c5d9cfbb';ctx.strokeStyle=f.risk?'#c34f3f':'#547c6b';ctx.lineWidth=2/scale;ctx.beginPath();ctx.roundRect(-70,-80,175,160,14);ctx.fill();ctx.stroke();ctx.fillStyle='#36413c';for(const side of [-1,1])ctx.fillRect(-21.5,side*config.geometry.track/2-9,43,18);ctx.fillStyle='#71877e';ctx.beginPath();ctx.arc(84,0,10,0,7);ctx.fill();ctx.fillStyle=f.draw?'#c98336':'#356c5e';ctx.beginPath();ctx.arc(config.geometry.forward,-config.geometry.left,6,0,7);ctx.fill();ctx.restore();}
+function setBusy(on){
+ busy=on;for(const id of controls)$(id).disabled=on;for(const b of document.querySelectorAll('#gate button,[data-size]'))b.disabled=on;
+ $('analyze').innerHTML=on?'Processing…':'Analyze design <span aria-hidden="true">→</span>';syncConnection();
+}
+function setView(next){view=next;for(const b of $('viewMode').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.view===view);render();}
+function setZoom(next){zoom=Math.max(.75,Math.min(2.5,Math.round(next*100)/100));$('zoomReset').textContent=Math.round(zoom*100)+'%';$('zoomOut').disabled=zoom<=.75;$('zoomIn').disabled=zoom>=2.5;render();}
+$('zoomOut').onclick=()=>setZoom(zoom-.25);$('zoomIn').onclick=()=>setZoom(zoom+.25);$('zoomReset').onclick=()=>setZoom(1);
+function overlay(state,title='',sub=''){
+ const el=$('canvasEmpty');el.hidden=state==='ready';el.classList.toggle('loading',state==='loading');$('canvasMessage').textContent=title;$('canvasSub').textContent=sub;
+}
+function stopPlayback(reset=true){playing=false;++playToken;if(reset){playTime=0;frameIndex=0;$('progress').value=0;}$('pause').disabled=true;}
+function invalidate({clear=false}={}){
+ stopPlayback();result=null;config=null;if(clear){shown=null;shownConfig=null;}
+ for(const id of ['play','pause','stop','resize','export','transfer'])$(id).disabled=true;
+ $('play').textContent='▶ Simulate';$('progressLabel').textContent='Needs analysis';$('verdict').className='verdict pending';$('verdict').textContent='Settings changed. Analyze to update the plan.';
+ $('canvasState').textContent=shown?'Previous preview — settings changed':'Analysis needed';overlay(shown?'ready':'idle','Ready for a pattern','Analyze to generate a drawing preview');
+ for(const id of ['recommendation','gap','issues','operating','mDraw','mTravel','mTime','mRisk','strokeCount'])$(id).textContent='—';$('simplificationInfo').textContent='Analyze to update simplification results.';
+ $('warnings').replaceChildren(Object.assign(document.createElement('li'),{textContent:'Analyze the current settings before reviewing.'}));render();
+}
+async function analyze(){
+ if(busy)return;invalidate();setBusy(true);$('verdict').textContent='Analyzing geometry and movement…';$('canvasState').textContent='Analyzing';overlay('loading','Analyzing pattern…','Calculating stroke spacing, path length and robot movement');
+ try{
+  config=readSettings();
+  result=await ask('analyze',{paths:input.paths,...config});
+  shown=result;shownConfig=config;update();overlay('ready');render();
+ }catch(e){
+  result=null;config=null;$('verdict').className='verdict warn';$('verdict').textContent=e.message;
+  $('canvasState').textContent=shown?'Previous preview — analysis failed':'Analysis failed';overlay(shown?'ready':'idle','Could not analyze pattern',e.message);render();
+ }finally{setBusy(false);}
+}
+async function raster(file){
+ const bitmap=await createImageBitmap(file);try{
+  const lim=Number($('resolution').value),scale=Math.min(1,lim/Math.max(bitmap.width,bitmap.height)),w=Math.max(3,Math.round(bitmap.width*scale)),h=Math.max(3,Math.round(bitmap.height*scale));
+  const cn=document.createElement('canvas');cn.width=w;cn.height=h;const c=cn.getContext('2d',{willReadFrequently:true});c.drawImage(bitmap,0,0,w,h);
+  return await ask('raster',{pixels:c.getImageData(0,0,w,h).data,width:w,height:h,options:{polarity:$('polarity').value}});
+ }finally{bitmap.close();}
+}
+function updateFileLabel(name,type){$('fileName').textContent=name;$('fileName').title=name;$('fileType').textContent=type;$('previewSource').textContent=name;}
+async function importFile(f){
+ if(!f||busy)return;setBusy(true);stopPlayback();$('canvasState').textContent='Importing pattern';overlay('loading','Importing pattern…','Your file stays on this device');
+ try{
+  if(f.size>8*1024*1024)throw Error('File exceeds the 8 MB limit.');
+  const svg=f.name.toLowerCase().endsWith('.svg');let next;
+  if(svg){next=readSVG(await f.text());loadedRaster=null;}
+  else if(/\.(png|jpe?g|webp)$/i.test(f.name)){next=await raster(f);loadedRaster=f;}
+  else throw Error('Choose SVG, PNG, JPEG or WebP.');
+  input={...next,source:f.name};updateFileLabel(f.name,svg?'SVG':'Raster');invalidate({clear:true});setView('selected');setZoom(1);
+ }catch(e){
+  $('verdict').className='verdict warn';$('verdict').textContent='Import failed: '+e.message+' Previous pattern retained.';$('canvasState').textContent=shown?'Previous pattern retained':'Import failed';overlay(shown?'ready':'idle','Could not import pattern',e.message);
+  $('file').value='';if(result){$('play').disabled=false;$('stop').disabled=false;}setBusy(false);return;
  }
- ctx.restore();$('canvasInfo').textContent=fmt(config.width/FT)+' × '+fmt(config.height/FT)+' ft · '+(view==='motion'?'Estimated footprint / motion':view==='original'?'Original strokes':'Planned strokes')+' · '+gate+' mm gate';}
-$('play').onclick=()=>{if(!result)return;if(playTime>=result.simulation.elapsed){playTime=0;frameIndex=0;}view='motion';for(const q of $('viewMode').querySelectorAll('button'))q.setAttribute('aria-pressed',q.dataset.view===view);playing=true;last=performance.now();$('play').disabled=true;$('pause').disabled=false;requestAnimationFrame(tick);};
-$('pause').onclick=()=>{playing=false;$('pause').disabled=true;$('play').disabled=false;$('play').textContent='▶ Resume';};
-$('stop').onclick=()=>{playing=false;playTime=0;frameIndex=0;$('progress').value=0;$('progressLabel').textContent='Ready to simulate';$('play').textContent='▶ Simulate';$('play').disabled=!result;$('pause').disabled=true;render();};
-function tick(now){if(!playing||!result)return;const p=result.simulation;playTime=Math.min(p.elapsed,playTime+Math.max(0,now-last)/1000*Number($('rate').value));last=now;while(frameIndex+1<p.frames.length&&p.frames[frameIndex+1].t<=playTime)frameIndex++;$('progress').value=p.elapsed?playTime/p.elapsed*100:100;$('progressLabel').textContent=Math.round($('progress').value)+'%';render();if(playTime>=p.elapsed){playing=false;$('pause').disabled=true;$('play').disabled=false;$('play').textContent='▶ Replay';}else requestAnimationFrame(tick);}
-$('export').onclick=()=>{if(!result)return;const file={format:'rangoli-simulation-v2',real_motion_enabled:false,source:input.source,configuration:config,paths_mm:result.paths,analysis:result.analysis,simulation:{draw_mm:result.simulation.drawLength,travel_mm:result.simulation.travelLength,time_s:result.simulation.elapsed,estimated_contact_events:result.simulation.crossings},note:'Simulation only; not executable robot commands.'};const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rangoli-simulation.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-new ResizeObserver(render).observe($('canvas'));window.addEventListener('online',()=>{$('onlineState').textContent='Online';});window.addEventListener('offline',()=>{$('onlineState').textContent='Offline';});$('onlineState').textContent=navigator.onLine?'Local processing':'Offline';
+ $('file').value='';setBusy(false);await analyze();
+}
+$('file').onchange=()=>importFile($('file').files[0]);
+for(const event of ['dragenter','dragover'])$('dropzone').addEventListener(event,e=>{e.preventDefault();if(!busy)$('dropzone').classList.add('drag-over');});
+for(const event of ['dragleave','drop'])$('dropzone').addEventListener(event,e=>{e.preventDefault();$('dropzone').classList.remove('drag-over');});
+$('dropzone').addEventListener('drop',e=>{if(!busy)importFile(e.dataTransfer.files[0]);});
+$('sample').onclick=()=>{input=getPreset($('preset').value);loadedRaster=null;$('file').value='';updateFileLabel(input.source,'Sample');invalidate({clear:true});setView('selected');setZoom(1);analyze();};
+async function retrace(){
+ if(!loadedRaster||busy)return;invalidate();setBusy(true);overlay('loading','Tracing raster strokes…','Converting the image to a centreline drawing');
+ try{input={...await raster(loadedRaster),source:loadedRaster.name};invalidate({clear:true});}catch(e){$('verdict').className='verdict warn';$('verdict').textContent=e.message;overlay(shown?'ready':'idle','Could not retrace pattern',e.message);setBusy(false);return;}
+ setBusy(false);await analyze();
+}
+for(const id of ['polarity','resolution'])$(id).onchange=retrace;
+function setGate(next,{resetWidth=true}={}){gate=next;for(const b of $('gate').querySelectorAll('button'))b.setAttribute('aria-pressed',Number(b.dataset.gate)===gate);if(resetWidth)$('lineWidth').value=gate+1;}
+for(const b of $('gate').querySelectorAll('button'))b.onclick=()=>{setGate(Number(b.dataset.gate));invalidate();};
+function syncSizes(){for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',Number(b.dataset.size)===$('width').valueAsNumber&&Number(b.dataset.size)===$('height').valueAsNumber);}
+for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{$('width').value=$('height').value=b.dataset.size;syncSizes();analyze();};
+for(const b of $('viewMode').querySelectorAll('button'))b.onclick=()=>{if(playing&&b.dataset.view!=='motion'){stopPlayback(false);$('play').disabled=!result;$('play').textContent='▶ Resume';}setView(b.dataset.view);};
+for(const id of ['width','height','speed','lineWidth','error','feature','track','forward','left','simplify','tolerance'])$(id).oninput=()=>{$('tolText').textContent=$('tolerance').value+' mm';syncSizes();invalidate();};
+$('analyze').onclick=analyze;$('applySimplify').onclick=analyze;
+$('resetSettings').onclick=()=>{
+ const retraceNeeded=loadedRaster&&($('polarity').value!==defaults.polarity||$('resolution').value!==defaults.resolution);
+ for(const [key,val] of Object.entries(defaults))$(key).value=val;$('simplify').checked=false;setGate(4,{resetWidth:false});$('tolText').textContent=defaults.tolerance+' mm';syncSizes();setZoom(1);setView('selected');retraceNeeded?retrace():analyze();
+};
+function recommend(){const s=result?.analysis.requiredScale;if(!Number.isFinite(s))return null;const roundUp=x=>Math.max(2,Math.ceil((x-1e-8)*10)/10);return [roundUp(config.width/FT*s),roundUp(config.height/FT*s)];}
+$('resize').onclick=()=>{const rec=recommend();if(rec&&rec.every(x=>x<=30)){$('width').value=rec[0];$('height').value=rec[1];syncSizes();analyze();}};
+const fmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:1});
+function update(){
+ const a=result.analysis,p=result.simulation,rec=recommend();
+ $('verdict').className='verdict '+(a.status==='pass'?'pass':'warn');$('verdict').textContent=a.incomplete?'Analysis incomplete — simplify and recheck.':a.status==='resize'?'Details may be too close. Resize or simplify.':'Estimated stroke spacing passes. Physical feasibility is not verified.';
+ $('canvasState').textContent=a.incomplete?'Partial analysis':a.status==='resize'?'Review spacing':'Preview ready';
+ $('recommendation').textContent=rec?rec.map(x=>x.toFixed(1)).join(' × ')+' ft'+(a.incomplete?' (partial)':''):'Unknown';
+ $('gap').textContent=fmt(a.gap)+' mm';$('issues').textContent=(a.issues.length>=150?'150+':a.issues.length)+' flagged';
+ const b=p.operatingBounds;$('operating').textContent=fmt((b.maxX-b.minX)/FT)+' × '+fmt((b.maxY-b.minY)/FT)+' ft';$('strokeCount').textContent=String(result.paths.length);
+ $('mDraw').textContent=fmt(p.drawLength/1000)+' m';$('mTravel').textContent=fmt(p.travelLength/1000)+' m';$('mTime').textContent=Math.floor(Math.round(p.elapsed)/60)+'m '+Math.round(p.elapsed)%60+'s';$('mRisk').textContent=String(p.crossings);
+ $('resize').disabled=!rec||a.requiredScale<=1.00001||a.incomplete||rec.some(x=>x>30);
+ const s=result.simplification;$('simplificationInfo').textContent=s?s.removed+' removed strokes · '+s.pointsBefore+' → '+s.pointsAfter+' points · '+fmt(s.maxDeviation)+' mm retained-vertex deviation. Compare original.':'Original preserved; no simplification applied.';
+ const notes=[...input.warnings,'Geometry and deposited line widths are provisional until physical calibration.','Spacing is heuristic: review crossings, joins, curves and flagged samples.',p.risky?'The estimated wheel/caster path may contact powder. No collision-free route is guaranteed.':'No contact detected in this approximate preview; physical results can differ.','Simulation includes gate-off turning/repositioning between straight segments. Actual curvature tracking and gate timing are not implemented.',...(rec?.some(x=>x>30)?['Estimated size exceeds the 30 ft UI limit. Try simplifying.']:[])];
+ $('warnings').replaceChildren(...notes.map(text=>Object.assign(document.createElement('li'),{textContent:text})));$('play').disabled=false;$('stop').disabled=false;$('export').disabled=false;syncConnection();$('progressLabel').textContent='Ready';
+}
+function render(){
+ preview.draw(shown,shownConfig,view,frameIndex,zoom);
+ if(!shown||!shownConfig){$('canvasInfo').textContent='Upload artwork or load a sample';return;}
+ const c=shownConfig;$('canvasInfo').textContent=fmt(c.width/FT)+' × '+fmt(c.height/FT)+' ft · '+(view==='motion'?'Estimated motion':view==='original'?'Original strokes':'Planned strokes')+' · '+c.gate+' mm gate';
+}
+$('play').onclick=()=>{
+ if(!result||playing)return;if(playTime>=result.simulation.elapsed){playTime=0;frameIndex=0;}
+ setView('motion');playing=true;const token=++playToken;last=performance.now();$('play').disabled=true;$('pause').disabled=false;
+ requestAnimationFrame(now=>tick(now,token));
+};
+$('pause').onclick=()=>{stopPlayback(false);$('play').disabled=!result;$('play').textContent='▶ Resume';};
+$('stop').onclick=()=>{stopPlayback();$('progressLabel').textContent='Ready';$('play').textContent='▶ Simulate';$('play').disabled=!result;render();};
+function tick(now,token){
+ if(!playing||!result||token!==playToken)return;const p=result.simulation;
+ playTime=Math.min(p.elapsed,playTime+Math.min(.2,Math.max(0,now-last)/1000)*Number($('rate').value));last=now;
+ while(frameIndex+1<p.frames.length&&p.frames[frameIndex+1].t<=playTime)frameIndex++;
+ $('progress').value=p.elapsed?playTime/p.elapsed*100:100;$('progressLabel').textContent=Math.round($('progress').value)+'%';render();
+ if(playTime>=p.elapsed){stopPlayback(false);$('play').disabled=false;$('play').textContent='▶ Replay';$('progressLabel').textContent='Complete';}
+ else requestAnimationFrame(t=>tick(t,token));
+}
+$('export').onclick=()=>{
+ if(!result)return;
+ const file={format:'rangoli-simulation-v2',real_motion_enabled:false,source:input.source,configuration:config,paths_mm:result.paths,analysis:result.analysis,simulation:{draw_mm:result.simulation.drawLength,travel_mm:result.simulation.travelLength,time_s:result.simulation.elapsed,estimated_contact_events:result.simulation.crossings},note:'Simulation only; not executable robot commands.'};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rangoli-simulation.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+if('ResizeObserver'in window)new ResizeObserver(render).observe($('canvas'));else window.addEventListener('resize',render);
+function network(){ $('onlineState').textContent=navigator.onLine?'Local processing':'Offline';}
+window.addEventListener('online',network);window.addEventListener('offline',network);network();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-fetch('./hardware.json').then(r=>{if(!r.ok)throw Error();return r.json();}).then(h=>{const g=h.geometry_mm;if(g){$('track').value=g.wheel_track??g.wheel_track_estimate??212;$('forward').value=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;$('left').value=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;}analyze();}).catch(()=>analyze());
+async function boot(){
+ setBusy(true);overlay('loading','Preparing workspace…','Loading your robot’s simulation baseline');
+ try{const r=await fetch('./hardware.json',{signal:AbortSignal.timeout(4000)});if(r.ok){const h=await r.json(),g=h.geometry_mm;if(g){defaults.track=g.wheel_track??g.wheel_track_estimate??212;defaults.forward=g.nozzle_offset_forward??g.nozzle_offset_forward_estimate??-48;defaults.left=g.nozzle_offset_left??g.nozzle_offset_left_estimate??8;}}}catch{}
+ for(const k of ['track','forward','left'])$(k).value=defaults[k];setBusy(false);syncSizes();analyze();
+}
+boot();

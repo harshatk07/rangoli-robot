@@ -30,4 +30,4 @@ Exact wheel track, nozzle offsets, encoder CPR, servo positions, powder widths a
 
 
 ## Current implementation
-The v2 static studio is in docs/ and the diagnostic-only firmware is in firmware/v2/. Run tests with node --test tests/v2/geometry.test.mjs and the native C++ test documented in README.md. No actuator outputs are implemented in the v2 firmware. Do not remove the legacy build guard or authorize motion without verified physical calibration and review.
+The v2 static studio is in docs/ and the diagnostic-only firmware is in firmware/v2/. Run tests with node --test tests/v2/*.test.mjs and the native C++ test documented in README.md. No actuator outputs are implemented in the v2 firmware. Do not remove the legacy build guard or authorize motion without verified physical calibration and review.
