@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "status": "design_baseline_not_hardware_validated",
+  "board": "ESP32-S3 WROOM N16R8 S3-PRO",
+  "motor": {
+    "model": "N25 12V 170RPM encoder",
+    "count": 2,
+    "encoder_counts_per_wheel_rev": null
+  },
+  "driver": {
+    "model": "TA6586 ZK-5AD",
+    "gpio": {
+      "D0": 4,
+      "D1": 5,
+      "D2": 6,
+      "D3": 7
+    },
+    "truth_table_verified": false
+  },
+  "encoders": {
+    "left": {
+      "A": 15,
+      "B": 16
+    },
+    "right": {
+      "A": 10,
+      "B": 11
+    },
+    "planned_supply_v": 3.3
+  },
+  "imu": {
+    "model": "MPU6500",
+    "SDA": 38,
+    "SCL": 39
+  },
+  "servo": {
+    "model": "MG995",
+    "gpio": 21,
+    "planned_supply_v": 6,
+    "gate_angles_deg": null
+  },
+  "geometry_mm": {
+    "chassis_length": 175,
+    "chassis_width": 160,
+    "overall_width": 230,
+    "wheel_diameter": 43,
+    "wheel_track": null,
+    "wheel_track_estimate": 212,
+    "nozzle_offset_forward": null,
+    "nozzle_offset_left": null,
+    "gate_ground_clearance_cad": 8,
+    "gate_hole_diameters": [
+      3,
+      4,
+      5
+    ]
+  },
+  "calibration": {
+    "deposited_widths_mm": null,
+    "position_error_mm": null,
+    "safe_speed_mm_s": null
+  },
+  "workspace": {
+    "minimum_design_side_mm": 609.6
+  },
+  "real_motion_enabled": false
+}
