@@ -53,7 +53,10 @@
       3,
       4,
       5
-    ]
+    ],
+    "nozzle_offset_forward_estimate": -48,
+    "nozzle_offset_left_estimate": 8,
+    "caster_offset_forward_estimate": 84
   },
   "calibration": {
     "deposited_widths_mm": null,
@@ -63,5 +66,11 @@
   "workspace": {
     "minimum_design_side_mm": 609.6
   },
-  "real_motion_enabled": false
+  "real_motion_enabled": false,
+  "power": {
+    "esp32_planned_supply_v": 5,
+    "imu_planned_supply_v": 3.3,
+    "servo_regulator": "XL4015",
+    "physical_wiring_verified": false
+  }
 }

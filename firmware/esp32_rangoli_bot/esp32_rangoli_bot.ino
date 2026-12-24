@@ -1,3 +1,4 @@
+#error "Legacy sketch: incompatible with RANGOLI v2 hardware. Do not flash. See README.md."
 /*
  * Advanced ESP32 Rangoli Drawing Robot Firmware
  * Final Production Implementation (B.Tech Capstone Project Team 12)
@@ -398,3 +399,4 @@ void loop() {
   updateYaw();
   sendHeartbeatTelemetry();
 }
+

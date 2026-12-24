@@ -26,4 +26,8 @@ Preserve existing FastAPI/OpenCV and WSS implementation as a reference and optio
 6. Deployment and final report.
 
 ## Known blockers
-Exact wheel track, nozzle offsets, encoder CPR, servo positions, powder widths and safe motion limits require measurement. Legacy firmware/include/config.h was not retrievable during initial review; locate actual firmware before editing. Existing README verification claims are not independently confirmed.
+Exact wheel track, nozzle offsets, encoder CPR, servo positions, powder widths and safe motion limits require measurement. Legacy firmware was located at firmware/esp32_rangoli_bot/esp32_rangoli_bot.ino and uses incompatible hardware/pins. It is retained as reference with a build guard on this branch. Existing README verification claims are not independently confirmed.
+
+
+## Current implementation
+The v2 static studio is in docs/ and the diagnostic-only firmware is in firmware/v2/. Run tests with node --test tests/v2/geometry.test.mjs and the native C++ test documented in README.md. No actuator outputs are implemented in the v2 firmware. Do not remove the legacy build guard or authorize motion without verified physical calibration and review.
