@@ -58,7 +58,7 @@ button[hidden], [hidden] { display: none !important; }
 /* Modern heritage: fine brass rules, a kolam knot, and delicate geometric corners. */
 .dashboard-stage { position:relative; isolation:isolate; }
 .ornaments { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
-.heritage-frame { position:fixed; inset:6px; border:3px double var(--brass); border-radius:1px; z-index:3; opacity:.72; }
+.heritage-frame { position:absolute; inset:6px; border:3px double var(--brass); border-radius:1px; z-index:0; opacity:.72; }
 .corner { position:absolute; width:35px; height:35px; border-top:1px solid var(--brass); border-left:1px solid var(--brass); border-radius:0 0 16px 0; }
 .corner::before,.corner::after { content:""; position:absolute; border:1px solid var(--brass); width:16px; height:16px; top:4px; left:4px; border-radius:50% 50% 0 50%; transform:rotate(-45deg); }
 .corner::after { top:11px; left:11px; transform:rotate(135deg); }
@@ -67,7 +67,7 @@ button[hidden], [hidden] { display: none !important; }
 .corner-bl { bottom:3px; left:3px; transform:rotate(-90deg); }
 .corner-br { bottom:3px; right:3px; transform:rotate(180deg); }
 .topbar { background:transparent; border-bottom:0; }
-.top-inner { width:min(100% - 66px,1480px); max-width:1480px; justify-content:space-between; padding:19px 0 14px; align-items:center; gap:24px; }
+.top-inner { width:min(100% - 88px,1480px); max-width:1480px; justify-content:space-between; padding:23px 0 14px; align-items:center; gap:24px; }
 .brand { justify-content:flex-start; align-items:flex-start; text-align:left; flex:1; min-width:0; }
 #brandMark { display:none; }
 .brand-copy { border:0; padding:0; max-width:850px; }
@@ -75,14 +75,14 @@ button[hidden], [hidden] { display: none !important; }
 .brand-copy p { margin-top:5px; font-size:clamp(13px,1vw,16px); font-weight:550; line-height:1.35; color:var(--ink); text-wrap:pretty; }
 .brand-copy .college { margin-top:4px; font-size:clamp(12px,.95vw,15px); font-weight:400; color:#495549; }
 .brand-copy .department { margin-top:4px; font-size:clamp(12px,.95vw,15px); font-weight:650; color:var(--sage-dark); }
-.heritage-divider { width:min(100% - 66px,1480px); margin:0 auto; display:flex; align-items:center; gap:14px; height:20px; color:var(--brass); }
+.heritage-divider { width:min(100% - 88px,1480px); margin:0 auto; display:flex; align-items:center; gap:14px; height:20px; color:var(--brass); }
 .heritage-divider::before,.heritage-divider::after { content:""; height:4px; border-top:1px solid currentColor; border-bottom:1px solid currentColor; flex:1; }
 .kolam-knot { display:grid; grid-template-columns:repeat(2,8px); grid-template-rows:repeat(2,8px); gap:2px; transform:rotate(45deg); }
 .kolam-knot i { display:block; border:1px solid currentColor; border-radius:5px 5px 2px 5px; }
 .kolam-knot i:nth-child(2) { transform:rotate(90deg); }
 .kolam-knot i:nth-child(3) { transform:rotate(-90deg); }
 .kolam-knot i:nth-child(4) { transform:rotate(180deg); }
-.shell { width:min(100% - 66px,1480px); max-width:1480px; padding:14px 0 26px; }
+.shell { width:min(100% - 88px,1480px); max-width:1480px; padding:14px 0 26px; }
 .mode-chip,.device-status { border-radius:8px; background:var(--surface); }
 .device-status:not(.connected)::before { background:#af4b3e; border-color:#af4b3e; }
 .connect-btn { border-radius:8px; }

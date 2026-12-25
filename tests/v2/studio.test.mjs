@@ -140,7 +140,7 @@ test('approved heritage border retains one workspace and all functional controls
  assert.equal([...html.matchAll(/id="workspace"/g)].length,1);
  for(const text of ['RANGOLI ROBOT','Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control','Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering &amp; Technology (Autonomous)','Department of CSE (IoT) · Team Number: 12'])assert.ok(html.includes(text));
  assert.match(css,/\.ornaments\s*\{[^}]*pointer-events:none/);
- assert.match(css,/\.heritage-frame\s*\{[^}]*border:3px double/);
+ assert.match(css,/\.heritage-frame\s*\{ position:absolute;[^}]*border:3px double/);
  assert.ok(!css.includes('temple-frame.webp'));
  assert.match(css,/\.import-grid\s*\{[^}]*grid-template-columns/);
  assert.match(css,/\.layout\s*\{[^}]*grid-template-columns/);
