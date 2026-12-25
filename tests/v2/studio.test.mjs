@@ -154,3 +154,16 @@ test('project heading is aligned with the left edge of the dashboard and remains
  assert.match(css,/\.top-inner \{ width:100%; padding:19px 22px 16px;/);
  assert.match(css,/\.brand-copy \.college,\.brand-copy \.department \{ font-size:12px; line-height:1.45;/);
 });
+
+test('heritage background and installed app share the same warm palette and balanced desktop frame',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
+ const manifest=JSON.parse(fs.readFileSync(new URL('../../docs/manifest.webmanifest',import.meta.url),'utf8'));
+ const cream=css.match(/--cream: (#[a-f0-9]{6});/i)[1].toLowerCase();
+ assert.equal(manifest.background_color.toLowerCase(),cream);
+ assert.equal(manifest.theme_color.toLowerCase(),cream);
+ assert.equal(html.match(/name="theme-color" content="([^"]+)"/)[1].toLowerCase(),cream);
+ assert.match(css,/\.temple-frame \{[^}]*mix-blend-mode:multiply/);
+ assert.match(css,/\.temple-frame \{[^}]*1548px/);
+ assert.match(css,/@media\(min-width:1250px\)[^]*?#brandMark \{ display:block; order:2;/);
+});
