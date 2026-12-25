@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F6F1E6">
+<meta name="theme-color" content="#F7F3EA">
 <meta name="description" content="Design, evaluate and simulate rangoli patterns for the RANGOLI robot.">
 <title>Rangoli Robot — Team 12</title>
 <link rel="icon" href="./studio/icon-192.png">
 <link rel="apple-touch-icon" href="./studio/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./studio/studio.css?v=11">
+<link rel="stylesheet" href="./studio/studio.css?v=12">
 </head>
 <body>
+<div class="ornaments heritage-frame" aria-hidden="true"><span class="corner corner-tl"></span><span class="corner corner-tr"></span><span class="corner corner-bl"></span><span class="corner corner-br"></span></div>
 <a class="skip" href="#workspace">Skip to workspace</a>
 <header class="topbar">
   <div class="top-inner">
@@ -24,17 +25,16 @@
         <p class="department">Department of CSE (IoT) · Team Number: 12</p>
       </div>
     </div>
-
-  </div>
-</header>
-<div class="dashboard-stage">
-  <div class="ornaments temple-frame" aria-hidden="true"></div>
-<main class="shell">
     <div class="top-actions">
       <div class="mode-chip"><span class="mode-dot"></span><span>Simulation mode</span></div>
       <span class="device-status" id="deviceStatus">Disconnected</span>
       <button class="connect-btn" id="connect" type="button" aria-haspopup="dialog" aria-controls="connectionDialog">Connect robot</button>
     </div>
+  </div>
+  <div class="heritage-divider" aria-hidden="true"><span class="kolam-knot"><i></i><i></i><i></i><i></i></span></div>
+</header>
+<div class="dashboard-stage">
+<main class="shell">
   <div class="layout">
     <section class="workspace" id="workspace" aria-label="Simulation workspace">
       <section class="panel preview-panel">
@@ -60,14 +60,15 @@
       </section>
       <section class="panel connection" aria-label="Robot connection">
         <div class="device-avatar" aria-hidden="true"><span>⌁</span></div>
-        <div class="device-body"><h2>Robot connection</h2><p id="connectionStatus" role="status">Not connected. You can simulate without hardware.</p><small>ESP32-S3 · BLE diagnostic mode · Physical motion locked</small></div>
+        <div class="device-body"><h2>Robot connection</h2><p id="connectionStatus" role="status">Not connected. You can simulate without hardware.</p><small>ESP32-S3 · BLE diagnostic mode · Physical motion locked</small><p><a class="firmware-link" href="./firmware/RangoliDiagnostic/RangoliDiagnostic.ino" download>Download ESP32 diagnostic sketch</a></p></div>
         <div class="controls"><button id="transfer" class="secondary" disabled>Send test plan</button><button id="stopRobot" class="secondary" disabled>Clear robot buffer</button></div>
       </section>
     </section>
     <div class="settings-column" id="design">
       <section class="panel import-panel">
         <div class="panel-head"><div><h2>Upload rangoli design</h2><p>Choose a black-and-white image or SVG outline.</p></div></div>
-        <div class="panel-body">
+        <div class="panel-body import-grid">
+        <div class="import-file">
         <div id="dropzone" class="upload">
           <input type="file" id="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" aria-label="Upload a pattern">
           <span class="upload-icon" aria-hidden="true">↥</span>
@@ -75,7 +76,9 @@
           <span class="browse-label">Browse files</span>
         </div>
         <div class="file-info"><span class="file-dot"></span><span id="fileName">Lotus rosette</span><span id="fileType" class="file-type">Sample</span></div>
-          <h3 class="sample-heading">Or choose a built-in pattern</h3>
+          </div>
+        <div class="import-options">
+          <h3 class="sample-heading">Choose a pattern</h3>
           <div id="preset" class="preset-cards" role="group" aria-label="Built-in sample patterns">
             <button type="button" data-preset="flower" aria-pressed="true"><canvas width="104" height="104" data-motif="flower" aria-hidden="true"></canvas><span>Lotus</span></button>
             <button type="button" data-preset="kolam" aria-pressed="false"><canvas width="104" height="104" data-motif="kolam" aria-hidden="true"></canvas><span>Kolam</span></button>
@@ -84,20 +87,22 @@
         <div class="sample-download"><span>Download test pattern</span><a href="./samples/lotus.svg" download>SVG</a><a href="./samples/lotus.png" download>PNG</a></div>
           <button id="analyze" class="primary full analyze-button">Analyze design <span aria-hidden="true">→</span></button>
         </div>
+        </div>
       </section>
       <section class="panel inspector">
         <div class="panel-head"><div><h2>Drawing size</h2><p>Adjust the pattern and powder outlet.</p></div><button class="text-button" id="resetSettings" title="Restore default simulation settings">Reset</button></div>
         <div class="panel-body">
-          <div class="fields"><label>Width <span class="unit">ft</span><input id="width" type="number" value="2" min="2" max="30" step=".1"></label><label>Height <span class="unit">ft</span><input id="height" type="number" value="2" min="2" max="30" step=".1"></label></div>
+          <div class="size-row"><div class="fields"><label>Width <span class="unit">ft</span><input id="width" type="number" value="2" min="2" max="30" step=".1"></label><label>Height <span class="unit">ft</span><input id="height" type="number" value="2" min="2" max="30" step=".1"></label></div>
           <div class="quick-sizes" role="group" aria-label="Preset drawing area"><button data-size="2" aria-pressed="true">2 × 2</button><button data-size="3" aria-pressed="false">3 × 3</button><button data-size="4" aria-pressed="false">4 × 4</button></div>
+          </div>
           <p class="hint">Minimum 2 × 2 ft. Original proportions are preserved.</p>
-        <div class="section"><h3>Powder gate</h3><div class="choices gate-options" id="gate" role="group" aria-label="Powder outlet size">
+        <div class="section gate-speed"><div><h3>Powder gate</h3><div class="choices gate-options" id="gate" role="group" aria-label="Powder outlet size">
           <button data-gate="3" aria-pressed="false"><i style="--hole:8px"></i>3 mm</button>
           <button data-gate="4" aria-pressed="true"><i style="--hole:12px"></i>4 mm</button>
           <button data-gate="5" aria-pressed="false"><i style="--hole:16px"></i>5 mm</button>
         </div>
-        <label class="speed-label">Drawing speed <span class="unit">mm/s</span><input id="speed" type="number" value="35" min="5" max="100" step="1"></label>
-        <small class="hint">Simulation speed only; not a validated safe speed.</small></div>
+        </div><div><label class="speed-label">Drawing speed <span class="unit">mm/s</span><input id="speed" type="number" value="35" min="5" max="100" step="1"></label>
+        <small class="hint">Simulation speed only; not a validated safe speed.</small></div></div>
         <details class="section calibration"><summary>Calibration &amp; import settings</summary>
           <label>Deposited line <span class="unit">mm</span><input id="lineWidth" type="number" value="5" min=".5" max="30" step=".1"></label>
           <label>Position error <span class="unit">mm</span><input id="error" type="number" value="1.5" min="0" max="30" step=".1"></label>

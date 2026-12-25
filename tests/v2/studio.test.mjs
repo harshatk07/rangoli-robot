@@ -130,32 +130,24 @@ test('powder contact, timing and calibration controls are visible and invalidate
  assert.ok(sw.includes('./studio/worker.mjs?v=8')&&sw.includes('./studio/geometry.mjs?v=8'));
 });
 
-test('heritage frame is noninteractive, responsive and cached offline',()=>{
+test('approved heritage border retains one workspace and all functional controls',()=>{
  const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
  const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
  const sw=fs.readFileSync(new URL('../../docs/sw.js',import.meta.url),'utf8');
- assert.match(html,/class="ornaments temple-frame" aria-hidden="true"/);
- assert.ok(html.indexOf('</header>')<html.indexOf('class="ornaments temple-frame"'));
+ assert.match(html,/class="ornaments heritage-frame" aria-hidden="true"/);
+ assert.match(html,/class="heritage-divider" aria-hidden="true"/);
+ assert.ok(html.indexOf('id="connect"')<html.indexOf('</header>'));
  assert.equal([...html.matchAll(/id="workspace"/g)].length,1);
  for(const text of ['RANGOLI ROBOT','Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control','Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering &amp; Technology (Autonomous)','Department of CSE (IoT) · Team Number: 12'])assert.ok(html.includes(text));
- assert.match(css,/border-image-source:url\("temple-frame\.webp"\)/);
  assert.match(css,/\.ornaments\s*\{[^}]*pointer-events:none/);
- assert.match(css,/\.temple-frame\s*\{[^}]*temple-frame\.webp/);
- assert.match(css,/@media\(max-width:1100px\)\s*\{\s*\.temple-frame\s*\{\s*display:none/);
- assert.ok(sw.includes('./studio/temple-frame.webp'));
- assert.ok(fs.statSync(new URL('../../docs/studio/temple-frame.webp',import.meta.url)).size<500000);
+ assert.match(css,/\.heritage-frame\s*\{[^}]*border:3px double/);
+ assert.ok(!css.includes('temple-frame.webp'));
+ assert.match(css,/\.import-grid\s*\{[^}]*grid-template-columns/);
+ assert.match(css,/\.layout\s*\{[^}]*grid-template-columns/);
+ assert.match(css,/\.layout\s*\{ grid-template-columns:minmax\(0,1fr\);/);
+ assert.ok(sw.includes('./firmware/RangoliDiagnostic/RangoliDiagnostic.ino'));
 });
-
-test('project heading is aligned with the left edge of the dashboard and remains readable on mobile',()=>{
- const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
- assert.match(css,/\.top-inner \{ width:calc\(100% - 20vw\); max-width:1360px; justify-content:flex-start;/);
- assert.match(css,/\.brand \{ justify-content:flex-start; align-items:flex-start; text-align:left;/);
- assert.match(css,/\.brand-copy \{ border:0; padding:0; max-width:790px;/);
- assert.match(css,/\.top-inner \{ width:100%; padding:19px 22px 16px;/);
- assert.match(css,/\.brand-copy \.college,\.brand-copy \.department \{ font-size:12px; line-height:1.45;/);
-});
-
-test('heritage background and installed app share the same warm palette and balanced desktop frame',()=>{
+test('installed app and website share the approved palette',()=>{
  const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
  const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
  const manifest=JSON.parse(fs.readFileSync(new URL('../../docs/manifest.webmanifest',import.meta.url),'utf8'));
@@ -163,7 +155,12 @@ test('heritage background and installed app share the same warm palette and bala
  assert.equal(manifest.background_color.toLowerCase(),cream);
  assert.equal(manifest.theme_color.toLowerCase(),cream);
  assert.equal(html.match(/name="theme-color" content="([^"]+)"/)[1].toLowerCase(),cream);
- assert.match(css,/\.temple-frame \{[^}]*mix-blend-mode:multiply/);
- assert.match(css,/\.temple-frame \{[^}]*1548px/);
- assert.match(css,/@media\(min-width:1250px\)[^]*?#brandMark \{ display:block; order:2;/);
+});
+test('downloadable Arduino sketch uses the canonical locked BLE receiver',()=>{
+ const sketch=fs.readFileSync(new URL('../../docs/firmware/RangoliDiagnostic/RangoliDiagnostic.ino',import.meta.url),'utf8');
+ const protocol=fs.readFileSync(new URL('../../firmware/v2/include/protocol.hpp',import.meta.url),'utf8').replace('#pragma once\n','');
+ const main=fs.readFileSync(new URL('../../firmware/v2/src/main.cpp',import.meta.url),'utf8').replace('#include "protocol.hpp"\n',protocol+'\n').replace('#include "motion_model.hpp"\n','');
+ assert.ok(sketch.endsWith(main));
+ assert.ok(!/\b(pinMode|digitalWrite|analogWrite|ledcWrite|Servo)\s*\(/.test(sketch));
+ assert.match(sketch,/RANGOLI_V2_DIAG/);
 });
