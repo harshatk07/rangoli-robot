@@ -129,3 +129,19 @@ test('powder contact, timing and calibration controls are visible and invalidate
  assert.match(worker,/travelSpeed:m.travelSpeed/);
  assert.ok(sw.includes('./studio/worker.mjs?v=8')&&sw.includes('./studio/geometry.mjs?v=8'));
 });
+
+test('heritage frame is noninteractive, responsive and cached offline',()=>{
+ const html=fs.readFileSync(new URL('../../docs/index.html',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
+ const sw=fs.readFileSync(new URL('../../docs/sw.js',import.meta.url),'utf8');
+ assert.match(html,/class="ornaments temple-frame" aria-hidden="true"/);
+ assert.ok(html.indexOf('</header>')<html.indexOf('class="ornaments temple-frame"'));
+ assert.equal([...html.matchAll(/id="workspace"/g)].length,1);
+ for(const text of ['RANGOLI ROBOT','Design and Development of an IoT Based Autonomous Rangoli Design Robot with Web Control','Potti Sriramulu Chalavadi Mallikarjunarao College of Engineering &amp; Technology (Autonomous)','Department of CSE (IoT) · Team Number: 12'])assert.ok(html.includes(text));
+ assert.match(css,/border-image-source:url\("temple-frame\.webp"\)/);
+ assert.match(css,/\.ornaments\s*\{[^}]*pointer-events:none/);
+ assert.match(css,/\.temple-frame\s*\{[^}]*temple-frame\.webp/);
+ assert.match(css,/@media\(max-width:1100px\)\s*\{\s*\.temple-frame\s*\{\s*display:none/);
+ assert.ok(sw.includes('./studio/temple-frame.webp'));
+ assert.ok(fs.statSync(new URL('../../docs/studio/temple-frame.webp',import.meta.url)).size<500000);
+});

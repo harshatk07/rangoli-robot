@@ -2,12 +2,12 @@
   color-scheme: light;
   --ink: #26352f;
   --muted: #59665e;
-  --sage: #45695d;
-  --sage-dark: #345449;
+  --sage: #526e50;
+  --sage-dark: #3b573e;
   --canvas: #f5f4ed;
-  --cream: #f1f0e9;
-  --surface: #fdfcf8;
-  --line: #d8d9cf;
+  --cream: #f7f3e9;
+  --surface: #fdfbf6;
+  --line: #d6d7c9;
   --soft: #eaf0e8;
   --warning: #80552f;
   --warning-bg: #fcf2e4;
@@ -54,10 +54,25 @@ button[hidden], [hidden] { display: none !important; }
 .connect-btn:hover:not(:disabled) { background:var(--sage-dark);border-color:var(--sage-dark); }
 .connect-btn[data-connected=true] { background:#dcebe0;color:#315b40;border-color:#b0c4b1; }
 .shell { max-width:1360px; margin:auto; padding:25px 30px 0; position:relative; z-index:1; }
-.ornaments { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
-.ornament { position:absolute; width:190px;height:190px; opacity:.10; }
-.ornament-one { top:130px;left:-103px; }.ornament-two { top:130px;right:-103px; }
-.ornament-three { bottom:35px;left:-103px; }.ornament-four { bottom:35px;right:-103px; }
+/* A separate text header above the architectural frame. The frame is purely decorative. */
+.dashboard-stage { position:relative; isolation:isolate; }
+.ornaments { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+.temple-frame { border:1px solid transparent; border-image-source:url("temple-frame.webp"); border-image-slice:49% 10% 23% 10%; border-image-width:clamp(180px,16.5vw,260px) 10vw clamp(130px,13vw,198px) 10vw; border-image-repeat:stretch; opacity:.78; }
+.topbar { background:transparent; border-bottom:0; }
+.top-inner { justify-content:center; padding:19px 20px 16px; }
+.brand { justify-content:center; text-align:center; }
+#brandMark { display:none; }
+.brand-copy { border:0; padding:0; }
+.brand-copy h1 { font-family:Georgia,"Times New Roman",serif; font-size:clamp(29px,3.2vw,44px); font-weight:750; letter-spacing:1px; line-height:1.1; color:#35452f; }
+.brand-copy p { margin-top:6px; font-size:clamp(12px,1.12vw,16px); line-height:1.4; color:var(--ink); }
+.brand-copy .college { font-size:clamp(11px,1.05vw,15px); color:var(--ink); }
+.brand-copy .department { font-size:clamp(12px,1.18vw,17px); font-weight:750; color:var(--ink); }
+.shell > .top-actions { margin-bottom:12px; }
+@media(min-width:1101px) {
+  .shell { width:calc(100% - 20vw); max-width:1360px; padding:clamp(92px,9.2vw,142px) 8px 48px; }
+  .panel { border-radius:13px; }
+}
+@media(max-width:1100px) { .temple-frame { display:none; } }
 .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.02fr); gap:18px; align-items:start; }
 .workspace,.settings-column { display:grid; gap:16px; min-width:0; align-content:start; }
 .panel { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
@@ -229,8 +244,8 @@ footer { display:flex;align-items:center;justify-content:space-between;flex-wrap
   .top-inner { padding:14px 14px 12px; gap:12px; }
   .brand { gap:10px; }
   #brandMark { width:42px;height:42px; }
-  .brand-copy { padding-left:10px; }
-  .brand-copy h1 { font-size:23px; }
+  .brand-copy { padding-left:0; }
+  .brand-copy h1 { font-size:27px; }
   .brand-copy p { font-size:11px; }
   .brand-copy .college,.brand-copy .department { font-size:10px; }
   .top-actions { width:100%;justify-content:flex-start;gap:6px; }

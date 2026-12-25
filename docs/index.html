@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F1F0E9">
+<meta name="theme-color" content="#F7F3E9">
 <meta name="description" content="Design, evaluate and simulate rangoli patterns for the RANGOLI robot.">
 <title>Rangoli Robot — Team 12</title>
 <link rel="icon" href="./studio/icon-192.png">
 <link rel="apple-touch-icon" href="./studio/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./studio/studio.css?v=8">
+<link rel="stylesheet" href="./studio/studio.css?v=9">
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
@@ -24,20 +24,17 @@
         <p class="department">Department of CSE (IoT) · Team Number: 12</p>
       </div>
     </div>
+
+  </div>
+</header>
+<div class="dashboard-stage">
+  <div class="ornaments temple-frame" aria-hidden="true"></div>
+<main class="shell">
     <div class="top-actions">
       <div class="mode-chip"><span class="mode-dot"></span><span>Simulation mode</span></div>
       <span class="device-status" id="deviceStatus">Disconnected</span>
       <button class="connect-btn" id="connect" type="button" aria-haspopup="dialog" aria-controls="connectionDialog">Connect robot</button>
     </div>
-  </div>
-</header>
-<div class="ornaments" aria-hidden="true">
-  <canvas class="ornament ornament-one" width="300" height="300" data-motif="mandala"></canvas>
-  <canvas class="ornament ornament-two" width="300" height="300" data-motif="mandala"></canvas>
-  <canvas class="ornament ornament-three" width="300" height="300" data-motif="mandala"></canvas>
-  <canvas class="ornament ornament-four" width="300" height="300" data-motif="mandala"></canvas>
-</div>
-<main class="shell">
   <div class="layout">
     <section class="workspace" id="workspace" aria-label="Simulation workspace">
       <section class="panel preview-panel">
@@ -165,6 +162,7 @@
   </div>
   <footer><span>Rangoli Robot · Department of CSE (IoT) · Team 12</span><span class="connectivity"><i></i><span id="onlineState">Website online</span></span></footer>
 </main>
+</div>
 <dialog id="connectionDialog" class="connection-dialog" aria-labelledby="connectionTitle">
   <div class="dialog-head"><div><h2 id="connectionTitle">Connect your robot</h2><p>Bluetooth Low Energy · RANGOLI V2</p></div><button id="closeConnection" class="dialog-close" type="button" aria-label="Close connection dialog">×</button></div>
   <div class="dialog-body">
