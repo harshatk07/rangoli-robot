@@ -145,3 +145,12 @@ test('heritage frame is noninteractive, responsive and cached offline',()=>{
  assert.ok(sw.includes('./studio/temple-frame.webp'));
  assert.ok(fs.statSync(new URL('../../docs/studio/temple-frame.webp',import.meta.url)).size<500000);
 });
+
+test('project heading is aligned with the left edge of the dashboard and remains readable on mobile',()=>{
+ const css=fs.readFileSync(new URL('../../docs/studio/studio.css',import.meta.url),'utf8');
+ assert.match(css,/\.top-inner \{ width:calc\(100% - 20vw\); max-width:1360px; justify-content:flex-start;/);
+ assert.match(css,/\.brand \{ justify-content:flex-start; align-items:flex-start; text-align:left;/);
+ assert.match(css,/\.brand-copy \{ border:0; padding:0; max-width:790px;/);
+ assert.match(css,/\.top-inner \{ width:100%; padding:19px 22px 16px;/);
+ assert.match(css,/\.brand-copy \.college,\.brand-copy \.department \{ font-size:12px; line-height:1.45;/);
+});
